@@ -29,6 +29,17 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
     }
   }
 
+  function loanDetail(loan: InstanceType<typeof Loan>) {
+    return {
+      id: Number(loan.get('id')),
+      principal: loan.get('principal'),
+      balance: loan.get('principal'),
+      loanDate: loan.get('loanDate'),
+      scheme: loan.get('scheme'),
+      status: loan.get('status'),
+    }
+  }
+
   async function activeLoansFor(borrowerId: number) {
     return Loan.findAll({ where: { borrowerId, status: 'active' } })
   }
@@ -85,6 +96,33 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
       },
       201,
     )
+  })
+
+  routes.get('/:id', zValidator('param', borrowerIdParamSchema), async (c) => {
+    const { id } = c.req.valid('param')
+    const userId = c.get('userId')
+
+    const borrower = await Borrower.findOne({ where: { id, userId } })
+
+    if (!borrower) {
+      return c.json({ message: 'No se encontró el prestatario' }, 404)
+    }
+
+    const loans = await Loan.findAll({
+      where: { borrowerId: id },
+      order: [
+        ['loanDate', 'DESC'],
+        ['id', 'DESC'],
+      ],
+    })
+    const activeLoans = loans.filter((loan) => loan.get('status') === 'active')
+
+    return c.json({
+      borrower: {
+        ...summary(borrower, activeLoans),
+        loans: loans.map(loanDetail),
+      },
+    })
   })
 
   routes.get('/', async (c) => {

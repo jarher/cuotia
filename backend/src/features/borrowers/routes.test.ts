@@ -110,6 +110,125 @@ describe('borrowers', () => {
     })
   })
 
+  it('muestra el perfil con los préstamos ordenados del más reciente al más antiguo', async () => {
+    expect((await signUp(app, 'prestamista')).status).toBe(200)
+    const cookie = await signInCookie(app, 'prestamista')
+
+    const created = await request(
+      app,
+      '/api/borrowers',
+      {
+        name: 'Carlos Pérez',
+        phone: '300 123 4567',
+        loan: { principal: '500.00', loanDate: '2026-11-20' },
+      },
+      cookie,
+    )
+    const { borrower } = (await created.json()) as { borrower: { id: number } }
+
+    await request(
+      app,
+      `/api/borrowers/${borrower.id}/loans`,
+      { principal: '250.50', loanDate: '2026-11-25' },
+      cookie,
+    )
+
+    const profile = await app.request(`/api/borrowers/${borrower.id}`, {
+      headers: { cookie },
+    })
+
+    expect(profile.status).toBe(200)
+    const body = await profile.json()
+    expect(body.borrower).toMatchObject({
+      id: borrower.id,
+      name: 'Carlos Pérez',
+      phone: '300 123 4567',
+      activeCapital: '750.50',
+      interestOwed: '0.00',
+      activeLoans: 2,
+      status: 'up_to_date',
+    })
+    expect(body.borrower.loans).toHaveLength(2)
+    expect(body.borrower.loans[0]).toMatchObject({
+      principal: '250.50',
+      balance: '250.50',
+      loanDate: '2026-11-25',
+      scheme: 'none',
+      status: 'active',
+    })
+    expect(body.borrower.loans[1]).toMatchObject({
+      principal: '500.00',
+      balance: '500.00',
+      loanDate: '2026-11-20',
+      scheme: 'none',
+      status: 'active',
+    })
+  })
+
+  it('incluye los préstamos pagados en el perfil sin sumarlos al capital vigente', async () => {
+    expect((await signUp(app, 'prestamista')).status).toBe(200)
+    const cookie = await signInCookie(app, 'prestamista')
+
+    const created = await request(
+      app,
+      '/api/borrowers',
+      { name: 'María Gómez', loan: { principal: '500.00', loanDate: '2026-11-20' } },
+      cookie,
+    )
+    const { borrower } = (await created.json()) as { borrower: { id: number } }
+
+    await sequelize.query(
+      `INSERT INTO loans (borrower_id, scheme, principal, loan_date, status)
+       VALUES ($borrowerId, 'none', '300.00', '2026-11-01', 'paid')`,
+      { bind: { borrowerId: borrower.id } },
+    )
+
+    const profile = await app.request(`/api/borrowers/${borrower.id}`, {
+      headers: { cookie },
+    })
+    const body = await profile.json()
+
+    expect(body.borrower).toMatchObject({ activeCapital: '500.00', activeLoans: 1 })
+    expect(body.borrower.loans).toHaveLength(2)
+    const paidLoan = body.borrower.loans.find((loan: { status: string }) => loan.status === 'paid')
+    expect(paidLoan).toMatchObject({ principal: '300.00', balance: '300.00', status: 'paid' })
+  })
+
+  it('muestra el perfil sin préstamos con capital vigente 0.00', async () => {
+    expect((await signUp(app, 'prestamista')).status).toBe(200)
+    const cookie = await signInCookie(app, 'prestamista')
+
+    const created = await request(app, '/api/borrowers', { name: 'Ana López' }, cookie)
+    const { borrower } = (await created.json()) as { borrower: { id: number } }
+
+    const profile = await app.request(`/api/borrowers/${borrower.id}`, {
+      headers: { cookie },
+    })
+
+    expect(profile.status).toBe(200)
+    expect(await profile.json()).toMatchObject({
+      borrower: { activeCapital: '0.00', activeLoans: 0, loans: [] },
+    })
+  })
+
+  it.each(['abc', '0', '-1'])('rechaza id inválido %s en el perfil', async (id) => {
+    expect((await signUp(app, 'prestamista')).status).toBe(200)
+    const cookie = await signInCookie(app, 'prestamista')
+
+    const response = await app.request(`/api/borrowers/${id}`, { headers: { cookie } })
+
+    expect(response.status).toBe(400)
+  })
+
+  it('devuelve 404 si el prestatario del perfil no existe', async () => {
+    expect((await signUp(app, 'prestamista')).status).toBe(200)
+    const cookie = await signInCookie(app, 'prestamista')
+
+    const response = await app.request('/api/borrowers/999999', { headers: { cookie } })
+
+    expect(response.status).toBe(404)
+  })
+
   it('crea un prestatario sin préstamo con capital vigente 0.00', async () => {
     expect((await signUp(app, 'prestamista')).status).toBe(200)
     const cookie = await signInCookie(app, 'prestamista')
@@ -155,6 +274,9 @@ describe('borrowers', () => {
     const list = await app.request('/api/borrowers', { headers: { cookie } })
     expect(await list.json()).toEqual({ borrowers: [] })
 
+    const profile = await app.request(`/api/borrowers/${result?.id}`, { headers: { cookie } })
+    expect(profile.status).toBe(404)
+
     const added = await request(
       app,
       `/api/borrowers/${result?.id}/loans`,
@@ -164,8 +286,11 @@ describe('borrowers', () => {
     expect(added.status).toBe(404)
   })
 
-  it('exige sesión para listar', async () => {
-    const response = await app.request('/api/borrowers')
-    expect(response.status).toBe(401)
+  it('exige sesión para listar y ver el perfil', async () => {
+    const list = await app.request('/api/borrowers')
+    expect(list.status).toBe(401)
+
+    const profile = await app.request('/api/borrowers/1')
+    expect(profile.status).toBe(401)
   })
 })

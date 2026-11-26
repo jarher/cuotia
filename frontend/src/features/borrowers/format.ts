@@ -7,6 +7,12 @@ export function formatAmount(value: string): string {
   return amountFormatter.format(Number(value))
 }
 
+export function formatDateOnly(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : value
+}
+
 export function initials(name: string): string {
   return name
     .trim()

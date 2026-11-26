@@ -1,12 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { addLoan, createBorrower, fetchBorrowers } from './api'
+import { addLoan, createBorrower, fetchBorrower, fetchBorrowers } from './api'
 
 export const borrowersQueryKey = ['borrowers'] as const
+
+export function borrowerQueryKey(id: number) {
+  return ['borrowers', id] as const
+}
 
 export function useBorrowers() {
   return useQuery({
     queryKey: borrowersQueryKey,
     queryFn: fetchBorrowers,
+  })
+}
+
+export function useBorrower(id: number) {
+  return useQuery({
+    queryKey: borrowerQueryKey(id),
+    queryFn: () => fetchBorrower(id),
+    enabled: Number.isInteger(id) && id > 0,
   })
 }
 

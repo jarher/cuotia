@@ -1,24 +1,11 @@
 import { RefreshCw, UserPlus, Users } from 'lucide-react'
+import { Link } from 'react-router'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { BorrowerStatusChip } from '@/features/borrowers/components/borrower-status-chip'
 import { formatAmount, initials } from '@/features/borrowers/format'
 import { useBorrowers } from '@/features/borrowers/hooks'
-import type { BorrowerStatus, BorrowerSummary } from '@/features/borrowers/types'
-
-const STATUS_LABELS: Record<BorrowerStatus, string> = {
-  up_to_date: 'Al día',
-  due_today: 'Cobro hoy',
-  overdue: 'En mora',
-}
-
-function StatusChip({ status }: { status: BorrowerStatus }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-xs font-medium text-success">
-      <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
-      {STATUS_LABELS[status]}
-    </span>
-  )
-}
+import type { BorrowerSummary } from '@/features/borrowers/types'
 
 function LoadingRows() {
   return (
@@ -109,7 +96,12 @@ export function BorrowersCard({ onNewBorrower, onAddLoan }: Props) {
                   {initials(borrower.name)}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate font-medium">{borrower.name}</p>
+                  <Link
+                    to={`/prestatario/${borrower.id}`}
+                    className="truncate font-medium hover:underline"
+                  >
+                    {borrower.name}
+                  </Link>
                   <p className="truncate text-sm text-muted-foreground">
                     {borrower.phone ?? 'Sin teléfono'}
                   </p>
@@ -133,7 +125,10 @@ export function BorrowersCard({ onNewBorrower, onAddLoan }: Props) {
                     {borrower.activeLoans}
                   </p>
                 </div>
-                <StatusChip status={borrower.status} />
+                <BorrowerStatusChip status={borrower.status} />
+                <Button asChild variant="outline" size="sm">
+                  <Link to={`/prestatario/${borrower.id}`}>Ver perfil</Link>
+                </Button>
                 <Button
                   type="button"
                   variant="outline"

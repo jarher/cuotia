@@ -1,9 +1,19 @@
 import { api } from '@/lib/axios'
-import type { AddLoanInput, BorrowerSummary, CreateBorrowerInput } from './types'
+import type {
+  AddLoanInput,
+  BorrowerProfile,
+  BorrowerSummary,
+  CreateBorrowerInput,
+} from './types'
 
 export async function fetchBorrowers(): Promise<BorrowerSummary[]> {
   const { data } = await api.get<{ borrowers: BorrowerSummary[] }>('/borrowers')
   return data.borrowers
+}
+
+export async function fetchBorrower(id: number): Promise<BorrowerProfile> {
+  const { data } = await api.get<{ borrower: BorrowerProfile }>(`/borrowers/${id}`)
+  return data.borrower
 }
 
 export async function createBorrower(input: CreateBorrowerInput): Promise<BorrowerSummary> {

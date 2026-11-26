@@ -15,3 +15,8 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
 
   return issue ?? data?.message ?? data?.error?.message ?? fallback
 }
+
+export function isNotFoundError(error: unknown): boolean {
+  const axiosError = error as AxiosError
+  return axiosError.response?.status === 404
+}
