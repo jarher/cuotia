@@ -11,6 +11,13 @@ export type BorrowerSummary = {
   status: BorrowerStatus
 }
 
+export type PaymentSummary = {
+  id: number
+  type: 'capital' | 'interest'
+  amount: string
+  paidOn: string
+}
+
 export type LoanSummary = {
   id: number
   principal: string
@@ -18,10 +25,23 @@ export type LoanSummary = {
   loanDate: string
   scheme: 'simple' | 'none'
   status: LoanStatus
+  paidAt: string | null
+  payments: PaymentSummary[]
 }
 
 export type BorrowerProfile = BorrowerSummary & {
   loans: LoanSummary[]
+}
+
+export type RegisterPaymentInput = {
+  type: 'capital'
+  amount: string
+  paidOn: string
+}
+
+export type PaymentResult = {
+  payment: PaymentSummary
+  loan: Pick<LoanSummary, 'id' | 'principal' | 'balance' | 'status' | 'paidAt'>
 }
 
 export type LoanInput = {

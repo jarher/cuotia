@@ -7,6 +7,7 @@ export type LoanAttributes = {
   principal: string
   loanDate: string
   status: 'active' | 'paid'
+  paidAt: string | null
   createdAt: Date
 }
 
@@ -17,6 +18,7 @@ export type LoanCreation = {
   principal: string
   loanDate: string
   status?: 'active' | 'paid'
+  paidAt?: string | null
   createdAt?: Date
 }
 
@@ -32,6 +34,7 @@ export function defineLoan(sequelize: Sequelize) {
       principal: { type: DataTypes.DECIMAL(14, 2), allowNull: false },
       loanDate: { type: DataTypes.DATEONLY, field: 'loan_date', allowNull: false },
       status: { type: DataTypes.STRING(10), allowNull: false },
+      paidAt: { type: DataTypes.DATEONLY, field: 'paid_at', allowNull: true },
       createdAt: { type: DataTypes.DATE, field: 'created_at' },
     },
     {

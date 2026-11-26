@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { addLoan, createBorrower, fetchBorrower, fetchBorrowers } from './api'
+import {
+  addLoan,
+  createBorrower,
+  fetchBorrower,
+  fetchBorrowers,
+  registerCapitalPayment,
+} from './api'
 
 export const borrowersQueryKey = ['borrowers'] as const
 
@@ -37,6 +43,21 @@ export function useAddLoan() {
   return useMutation({
     mutationFn: ({ borrowerId, input }: { borrowerId: number; input: Parameters<typeof addLoan>[1] }) =>
       addLoan(borrowerId, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: borrowersQueryKey }),
+  })
+}
+
+export function useRegisterPayment() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      loanId,
+      input,
+    }: {
+      loanId: number
+      input: Parameters<typeof registerCapitalPayment>[1]
+    }) => registerCapitalPayment(loanId, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: borrowersQueryKey }),
   })
 }

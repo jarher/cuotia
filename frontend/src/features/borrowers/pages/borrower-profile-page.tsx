@@ -1,14 +1,16 @@
 import { ArrowLeft, RefreshCw, Wallet } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { AppHeader } from '@/components/app-header'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { BorrowerStatusChip } from '@/features/borrowers/components/borrower-status-chip'
+import { PaymentFormDialog } from '@/features/borrowers/components/payment-form-dialog'
 import { isNotFoundError } from '@/features/borrowers/errors'
 import { formatAmount, formatDateOnly, initials } from '@/features/borrowers/format'
 import { useBorrower } from '@/features/borrowers/hooks'
-import type { LoanStatus } from '@/features/borrowers/types'
+import type { LoanStatus, LoanSummary } from '@/features/borrowers/types'
 
 const LOAN_STATUS_LABELS: Record<LoanStatus, string> = {
   active: 'Activo',
@@ -67,6 +69,13 @@ export function BorrowerProfilePage() {
   const { id } = useParams()
   const borrowerId = Number(id)
   const { data: borrower, isPending, isError, error, refetch, isFetching } = useBorrower(borrowerId)
+  const [paymentLoan, setPaymentLoan] = useState<LoanSummary | null>(null)
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
+
+  const openPaymentDialog = (loan: LoanSummary) => {
+    setPaymentLoan(loan)
+    setPaymentDialogOpen(true)
+  }
 
   if (!Number.isInteger(borrowerId) || borrowerId <= 0) {
     return (
@@ -166,36 +175,76 @@ export function BorrowerProfilePage() {
               ) : (
                 <ul className="divide-y divide-border">
                   {borrower.loans.map((loan) => (
-                    <li
-                      key={loan.id}
-                      className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
-                    >
-                      <div>
-                        <p className="font-medium tabular-nums">
-                          {formatDateOnly(loan.loanDate)}
-                        </p>
-                        <p className="mt-0.5 text-sm text-muted-foreground">Sin interés</p>
+                    <li key={loan.id} className="px-5 py-4 sm:px-6">
+                      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <p className="font-medium tabular-nums">
+                            {formatDateOnly(loan.loanDate)}
+                          </p>
+                          <p className="mt-0.5 text-sm text-muted-foreground">
+                            {loan.status === 'paid' && loan.paidAt
+                              ? `Pagado el ${formatDateOnly(loan.paidAt)}`
+                              : 'Sin interés'}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 sm:justify-end">
+                          <div className="text-left sm:text-right">
+                            <p className="text-xs tracking-wide text-muted-foreground uppercase">
+                              Capital
+                            </p>
+                            <p className="font-heading font-semibold tabular-nums">
+                              {formatAmount(loan.principal)}
+                            </p>
+                          </div>
+                          <div className="text-left sm:text-right">
+                            <p className="text-xs tracking-wide text-muted-foreground uppercase">
+                              Saldo
+                            </p>
+                            <p className="font-heading font-semibold tabular-nums">
+                              {formatAmount(loan.balance)}
+                            </p>
+                          </div>
+                          <span className="inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium">
+                            {LOAN_STATUS_LABELS[loan.status]}
+                          </span>
+                          {loan.status === 'active' && Number(loan.balance) > 0 && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openPaymentDialog(loan)}
+                            >
+                              Registrar abono
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 sm:justify-end">
-                        <div className="text-left sm:text-right">
-                          <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                            Capital
+
+                      <div className="mt-4 border-t border-border pt-3">
+                        <p className="text-xs tracking-wide text-muted-foreground uppercase">
+                          Abonos
+                        </p>
+                        {loan.payments.length === 0 ? (
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            Sin abonos registrados.
                           </p>
-                          <p className="font-heading font-semibold tabular-nums">
-                            {formatAmount(loan.principal)}
-                          </p>
-                        </div>
-                        <div className="text-left sm:text-right">
-                          <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                            Saldo
-                          </p>
-                          <p className="font-heading font-semibold tabular-nums">
-                            {formatAmount(loan.balance)}
-                          </p>
-                        </div>
-                        <span className="inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium">
-                          {LOAN_STATUS_LABELS[loan.status]}
-                        </span>
+                        ) : (
+                          <ul className="mt-2 space-y-1.5">
+                            {loan.payments.map((payment) => (
+                              <li
+                                key={payment.id}
+                                className="flex items-center justify-between gap-3 text-sm"
+                              >
+                                <span className="tabular-nums text-muted-foreground">
+                                  {formatDateOnly(payment.paidOn)}
+                                </span>
+                                <span className="font-medium tabular-nums">
+                                  {formatAmount(payment.amount)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
                     </li>
                   ))}
@@ -205,6 +254,12 @@ export function BorrowerProfilePage() {
           </div>
         )}
       </main>
+
+      <PaymentFormDialog
+        loan={paymentLoan}
+        open={paymentDialogOpen}
+        onOpenChange={setPaymentDialogOpen}
+      />
     </div>
   )
 }

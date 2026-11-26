@@ -32,6 +32,23 @@ const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS loans_borrower_id_idx ON loans (borrower_id);
     `,
   },
+  {
+    name: '002-create-payments',
+    sql: `
+      ALTER TABLE loans ADD COLUMN IF NOT EXISTS paid_at DATE;
+
+      CREATE TABLE IF NOT EXISTS payments (
+        id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        loan_id BIGINT NOT NULL REFERENCES loans (id) ON DELETE CASCADE,
+        type VARCHAR(10) NOT NULL CHECK (type IN ('interest', 'capital')),
+        amount NUMERIC(14,2) NOT NULL CHECK (amount > 0),
+        paid_on DATE NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+
+      CREATE INDEX IF NOT EXISTS payments_loan_id_idx ON payments (loan_id);
+    `,
+  },
 ]
 
 export async function migrateDomain(sequelize: Sequelize): Promise<void> {

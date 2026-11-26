@@ -65,5 +65,19 @@ export const loanFormSchema = z.object({
   loanDate: loanDateSchema,
 })
 
+export const paymentFormSchema = z.object({
+  amount: z
+    .string()
+    .regex(
+      /^(?!0+(?:\.0+)?$)\d{1,12}(?:\.\d{1,2})?$/,
+      'El monto debe ser mayor a 0 y tener máximo 2 decimales',
+    ),
+  paidOn: z
+    .string()
+    .min(1, 'La fecha del pago es obligatoria')
+    .refine(isDateOnly, 'La fecha del pago no es válida'),
+})
+
 export type BorrowerFormValues = z.infer<typeof borrowerFormSchema>
 export type LoanFormValues = z.infer<typeof loanFormSchema>
+export type PaymentFormValues = z.infer<typeof paymentFormSchema>

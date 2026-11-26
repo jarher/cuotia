@@ -4,6 +4,8 @@ import type {
   BorrowerProfile,
   BorrowerSummary,
   CreateBorrowerInput,
+  PaymentResult,
+  RegisterPaymentInput,
 } from './types'
 
 export async function fetchBorrowers(): Promise<BorrowerSummary[]> {
@@ -23,4 +25,12 @@ export async function createBorrower(input: CreateBorrowerInput): Promise<Borrow
 
 export async function addLoan(borrowerId: number, input: AddLoanInput): Promise<void> {
   await api.post(`/borrowers/${borrowerId}/loans`, input)
+}
+
+export async function registerCapitalPayment(
+  loanId: number,
+  input: RegisterPaymentInput,
+): Promise<PaymentResult> {
+  const { data } = await api.post<PaymentResult>(`/loans/${loanId}/payments`, input)
+  return data
 }
