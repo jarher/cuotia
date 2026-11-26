@@ -1,5 +1,6 @@
 export type BorrowerStatus = 'up_to_date' | 'due_today' | 'overdue'
 export type LoanStatus = 'active' | 'paid'
+export type CollectionStatus = BorrowerStatus | null
 
 export type BorrowerSummary = {
   id: number
@@ -23,6 +24,8 @@ export type LoanSummary = {
   principal: string
   balance: string
   loanDate: string
+  dueDate: string | null
+  collectionStatus: CollectionStatus
   scheme: 'simple' | 'none'
   status: LoanStatus
   paidAt: string | null
@@ -47,6 +50,7 @@ export type PaymentResult = {
 export type LoanInput = {
   principal: string
   loanDate: string
+  dueDate?: string
 }
 
 export type AddLoanInput = LoanInput

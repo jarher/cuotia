@@ -2,7 +2,7 @@
  2. Como prestamista, quiero crear un prestatario con un préstamo sin interés y con fecha libre, o agregarle un préstamo a uno existente, y verlos en una lista, para empezar a registrar a quién le presté. Requiere: #1. Estado(completado)
  3. Como prestamista, quiero abrir el perfil de un prestatario y ver sus préstamos con su saldo y estado, para saber cuánto me debe. Requiere: #2. Estado(completado)
  4. Como prestamista, quiero registrar abonos de capital, parciales o totales, para que el saldo se actualice y el préstamo pagado quede en el historial. Requiere: #3 Estado(completado)
- 5. Como prestamista, quiero indicar una fecha de pago en un préstamo sin interés y ver cuándo toca cobrar o si está en mora, para no olvidar cobrar el capital. Requiere: #3. Estado(pendiente)
+ 5. Como prestamista, quiero indicar una fecha de pago en un préstamo sin interés y ver cuándo toca cobrar o si está en mora, para no olvidar cobrar el capital. Requiere: #3. Estado(completado)
  6. Como prestamista, quiero crear préstamos con interés simple mensual y ver sus cuotas, la próxima cuota y el interés adeudado, para saber cuánto cobrar cada mes. Requiere: #3. Estado(pendiente)
  7. Como prestamista, quiero que un préstamo con interés y fecha pactada me muestre el cobro de capital más intereses en esa fecha, para cerrar el préstamo a tiempo. Requiere: #6. Estado(pendiente)
  8. Como prestamista, quiero registrar pagos de interés y que el préstamo pase a pagado cuando no quede capital ni interés adeudado, para llevar el control de lo ya cobrado. Requiere: #4, #6. Estado(pendiente)

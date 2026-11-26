@@ -1,7 +1,9 @@
 import type { Context, Next } from 'hono'
+import { resolveTimeZone } from '../shared/date.js'
 
 export type AppVariables = {
   userId: string
+  timeZone: string
 }
 
 export type SessionAuth = {
@@ -21,6 +23,7 @@ export function requireSession(auth: SessionAuth) {
     }
 
     c.set('userId', session.user.id)
+    c.set('timeZone', resolveTimeZone(c.req.header('x-time-zone')))
 
     await next()
   }

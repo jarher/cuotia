@@ -49,6 +49,23 @@ const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS payments_loan_id_idx ON payments (loan_id);
     `,
   },
+  {
+    name: '003-add-loan-due-date',
+    sql: `
+      ALTER TABLE loans ADD COLUMN IF NOT EXISTS due_date DATE;
+
+      DO $$
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_constraint WHERE conname = 'loans_due_date_check'
+        ) THEN
+          ALTER TABLE loans
+            ADD CONSTRAINT loans_due_date_check
+            CHECK (due_date IS NULL OR due_date > loan_date);
+        END IF;
+      END $$;
+    `,
+  },
 ]
 
 export async function migrateDomain(sequelize: Sequelize): Promise<void> {

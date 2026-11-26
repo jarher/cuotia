@@ -33,6 +33,10 @@ const loanDateSchema = z
   .min(1, 'La fecha del préstamo es obligatoria')
   .refine(isDateOnly, 'La fecha del préstamo no es válida')
 
+const dueDateSchema = z
+  .string()
+  .refine((value) => value === '' || isDateOnly(value), 'La fecha de pago no es válida')
+
 const phoneSchema = z
   .string()
   .trim()
@@ -49,21 +53,43 @@ const phoneSchema = z
     return digits.length >= 7 && digits.length <= 15
   }, 'El teléfono debe tener entre 7 y 15 dígitos; usa solo números, espacios, + y guiones')
 
-export const borrowerFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'El nombre es obligatorio')
-    .max(100, 'El nombre no puede superar los 100 caracteres'),
-  phone: phoneSchema,
-  principal: principalSchema,
-  loanDate: loanDateSchema,
-})
+export const borrowerFormSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'El nombre es obligatorio')
+      .max(100, 'El nombre no puede superar los 100 caracteres'),
+    phone: phoneSchema,
+    principal: principalSchema,
+    loanDate: loanDateSchema,
+    dueDate: dueDateSchema,
+  })
+  .superRefine(({ loanDate, dueDate }, ctx) => {
+    if (dueDate !== '' && dueDate <= loanDate) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dueDate'],
+        message: 'La fecha de pago debe ser posterior a la fecha del préstamo',
+      })
+    }
+  })
 
-export const loanFormSchema = z.object({
-  principal: principalSchema,
-  loanDate: loanDateSchema,
-})
+export const loanFormSchema = z
+  .object({
+    principal: principalSchema,
+    loanDate: loanDateSchema,
+    dueDate: dueDateSchema,
+  })
+  .superRefine(({ loanDate, dueDate }, ctx) => {
+    if (dueDate !== '' && dueDate <= loanDate) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dueDate'],
+        message: 'La fecha de pago debe ser posterior a la fecha del préstamo',
+      })
+    }
+  })
 
 export const paymentFormSchema = z.object({
   amount: z

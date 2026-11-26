@@ -15,6 +15,7 @@ import type { BorrowerSummary } from '@/features/borrowers/types'
 const EMPTY_FORM: LoanFormValues = {
   principal: '',
   loanDate: '',
+  dueDate: '',
 }
 
 type Props = {
@@ -53,7 +54,14 @@ export function LoanFormDialog({ borrower, open, onOpenChange }: Props) {
     }
 
     try {
-      await saveLoan({ borrowerId, input: values })
+      await saveLoan({
+        borrowerId,
+        input: {
+          principal: values.principal,
+          loanDate: values.loanDate,
+          dueDate: values.dueDate || undefined,
+        },
+      })
       onOpenChange(false)
     } catch (error) {
       setError('root', {
@@ -117,8 +125,22 @@ export function LoanFormDialog({ borrower, open, onOpenChange }: Props) {
               )}
             </div>
 
+            <div className="space-y-1.5">
+              <Label htmlFor="loan-due-date">Fecha de pago (opcional)</Label>
+              <Input
+                id="loan-due-date"
+                type="date"
+                aria-invalid={Boolean(errors.dueDate)}
+                {...register('dueDate')}
+              />
+              {errors.dueDate && (
+                <p className="text-[0.8125rem] text-destructive">{errors.dueDate.message}</p>
+              )}
+              <p className="text-field-help">Déjala vacía para fecha libre.</p>
+            </div>
+
             <p className="text-field-help rounded-lg bg-muted px-3 py-2">
-              Sin interés · Fecha libre
+              Sin interés · Puedes indicar cuándo cobrar el capital.
             </p>
 
             {errors.root?.message && <Alert>{errors.root.message}</Alert>}

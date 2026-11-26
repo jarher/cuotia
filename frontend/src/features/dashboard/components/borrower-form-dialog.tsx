@@ -19,6 +19,7 @@ const EMPTY_FORM: BorrowerFormValues = {
   phone: '',
   principal: '',
   loanDate: '',
+  dueDate: '',
 }
 
 type Props = {
@@ -57,6 +58,7 @@ export function BorrowerFormDialog({ open, onOpenChange }: Props) {
         loan: {
           principal: values.principal,
           loanDate: values.loanDate,
+          dueDate: values.dueDate || undefined,
         },
       })
       onOpenChange(false)
@@ -153,8 +155,22 @@ export function BorrowerFormDialog({ open, onOpenChange }: Props) {
               </div>
             </div>
 
+            <div className="space-y-1.5">
+              <Label htmlFor="borrower-due-date">Fecha de pago (opcional)</Label>
+              <Input
+                id="borrower-due-date"
+                type="date"
+                aria-invalid={Boolean(errors.dueDate)}
+                {...register('dueDate')}
+              />
+              {errors.dueDate && (
+                <p className="text-[0.8125rem] text-destructive">{errors.dueDate.message}</p>
+              )}
+              <p className="text-field-help">Déjala vacía para fecha libre.</p>
+            </div>
+
             <p className="text-field-help rounded-lg bg-muted px-3 py-2">
-              Sin interés · Fecha libre
+              Sin interés · Puedes indicar cuándo cobrar el capital.
             </p>
 
             {errors.root?.message && <Alert>{errors.root.message}</Alert>}

@@ -6,16 +6,12 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { BorrowerStatusChip } from '@/features/borrowers/components/borrower-status-chip'
+import { LoanStatusChip } from '@/features/borrowers/components/loan-status-chip'
 import { PaymentFormDialog } from '@/features/borrowers/components/payment-form-dialog'
 import { isNotFoundError } from '@/features/borrowers/errors'
 import { formatAmount, formatDateOnly, initials } from '@/features/borrowers/format'
 import { useBorrower } from '@/features/borrowers/hooks'
-import type { LoanStatus, LoanSummary } from '@/features/borrowers/types'
-
-const LOAN_STATUS_LABELS: Record<LoanStatus, string> = {
-  active: 'Activo',
-  paid: 'Pagado',
-}
+import type { LoanSummary } from '@/features/borrowers/types'
 
 function ProfileLoading() {
   return (
@@ -184,7 +180,9 @@ export function BorrowerProfilePage() {
                           <p className="mt-0.5 text-sm text-muted-foreground">
                             {loan.status === 'paid' && loan.paidAt
                               ? `Pagado el ${formatDateOnly(loan.paidAt)}`
-                              : 'Sin interés'}
+                              : loan.dueDate
+                                ? `Vence el ${formatDateOnly(loan.dueDate)}`
+                                : 'Fecha libre'}
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 sm:justify-end">
@@ -204,9 +202,7 @@ export function BorrowerProfilePage() {
                               {formatAmount(loan.balance)}
                             </p>
                           </div>
-                          <span className="inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium">
-                            {LOAN_STATUS_LABELS[loan.status]}
-                          </span>
+                          <LoanStatusChip status={loan.collectionStatus} />
                           {loan.status === 'active' && Number(loan.balance) > 0 && (
                             <Button
                               type="button"

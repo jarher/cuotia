@@ -3,7 +3,13 @@ import { Decimal } from 'decimal.js'
 import { Hono } from 'hono'
 import type { Sequelize } from 'sequelize'
 import type { AppVariables } from '../../auth/session.js'
+import { todayDateOnly } from '../../shared/date.js'
 import { capitalBalance } from '../loans/balance.js'
+import {
+  borrowerStatus,
+  collectionStatus,
+  type LoanForStatus,
+} from '../loans/status.js'
 import { defineLoan } from '../loans/model.js'
 import { definePayment, type PaymentInstance } from '../payments/model.js'
 import { defineBorrower } from './model.js'
@@ -57,10 +63,22 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
     )
   }
 
+  function loansForStatus(
+    loans: LoanInstance[],
+    paymentsByLoan: PaymentsByLoan,
+  ): LoanForStatus[] {
+    return loans.map((loan) => ({
+      status: loan.get('status'),
+      dueDate: loan.get('dueDate'),
+      balance: balanceOf(loan, paymentsByLoan),
+    }))
+  }
+
   function summary(
     borrower: BorrowerInstance,
     loans: LoanInstance[],
     paymentsByLoan: PaymentsByLoan,
+    today: string,
   ) {
     const capital = loans.reduce(
       (total, loan) => total.plus(balanceOf(loan, paymentsByLoan)),
@@ -74,7 +92,7 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
       activeCapital: capital.toFixed(2),
       interestOwed: '0.00',
       activeLoans: loans.length,
-      status: 'up_to_date',
+      status: borrowerStatus(loansForStatus(loans, paymentsByLoan), today),
     }
   }
 
@@ -87,15 +105,29 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
     }
   }
 
-  function loanDetail(loan: LoanInstance, paymentsByLoan: PaymentsByLoan) {
+  function loanDetail(
+    loan: LoanInstance,
+    paymentsByLoan: PaymentsByLoan,
+    today: string,
+  ) {
     const id = Number(loan.get('id'))
     const payments = paymentsByLoan.get(id) ?? []
+    const balance = balanceOf(loan, paymentsByLoan).toFixed(2)
 
     return {
       id,
       principal: loan.get('principal'),
-      balance: balanceOf(loan, paymentsByLoan).toFixed(2),
+      balance,
       loanDate: loan.get('loanDate'),
+      dueDate: loan.get('dueDate'),
+      collectionStatus: collectionStatus(
+        {
+          status: loan.get('status'),
+          dueDate: loan.get('dueDate'),
+          balance,
+        },
+        today,
+      ),
       scheme: loan.get('scheme'),
       status: loan.get('status'),
       paidAt: loan.get('paidAt'),
@@ -107,15 +139,16 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
     return Loan.findAll({ where: { borrowerId, status: 'active' } })
   }
 
-  async function summaryFor(borrower: BorrowerInstance) {
+  async function summaryFor(borrower: BorrowerInstance, today: string) {
     const loans = await activeLoansFor(Number(borrower.get('id')))
     const paymentsByLoan = await paymentsFor(loans)
-    return summary(borrower, loans, paymentsByLoan)
+    return summary(borrower, loans, paymentsByLoan, today)
   }
 
   routes.post('/', zValidator('json', createBorrowerSchema), async (c) => {
     const { name, phone, loan } = c.req.valid('json')
     const userId = c.get('userId')
+    const today = todayDateOnly(c.get('timeZone'))
 
     const borrower = await Borrower.create({ userId, name, phone: phone ?? null })
     const borrowerId = Number(borrower.get('id'))
@@ -126,11 +159,12 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
         scheme: 'none',
         principal: loan.principal,
         loanDate: loan.loanDate,
+        dueDate: loan.dueDate ?? null,
         status: 'active',
       })
     }
 
-    return c.json({ borrower: await summaryFor(borrower) }, 201)
+    return c.json({ borrower: await summaryFor(borrower, today) }, 201)
   })
 
   routes.post(
@@ -139,7 +173,7 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
     zValidator('json', addLoanSchema),
     async (c) => {
       const { id } = c.req.valid('param')
-      const { principal, loanDate } = c.req.valid('json')
+      const { principal, loanDate, dueDate } = c.req.valid('json')
       const userId = c.get('userId')
 
       const borrower = await Borrower.findOne({ where: { id, userId } })
@@ -153,6 +187,7 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
         scheme: 'none',
         principal,
         loanDate,
+        dueDate: dueDate ?? null,
         status: 'active',
       })
 
@@ -163,6 +198,7 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
             borrowerId: id,
             principal: loan.get('principal'),
             loanDate: loan.get('loanDate'),
+            dueDate: loan.get('dueDate'),
             status: loan.get('status'),
           },
         },
@@ -174,6 +210,7 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
   routes.get('/:id', zValidator('param', borrowerIdParamSchema), async (c) => {
     const { id } = c.req.valid('param')
     const userId = c.get('userId')
+    const today = todayDateOnly(c.get('timeZone'))
 
     const borrower = await Borrower.findOne({ where: { id, userId } })
 
@@ -193,14 +230,15 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
 
     return c.json({
       borrower: {
-        ...summary(borrower, activeLoans, paymentsByLoan),
-        loans: loans.map((loan) => loanDetail(loan, paymentsByLoan)),
+        ...summary(borrower, activeLoans, paymentsByLoan, today),
+        loans: loans.map((loan) => loanDetail(loan, paymentsByLoan, today)),
       },
     })
   })
 
   routes.get('/', async (c) => {
     const userId = c.get('userId')
+    const today = todayDateOnly(c.get('timeZone'))
 
     const borrowers = await Borrower.findAll({ where: { userId }, order: [['name', 'ASC']] })
     const loans = await Loan.findAll({
@@ -223,7 +261,7 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
     return c.json({
       borrowers: borrowers.map((borrower) => {
         const id = Number(borrower.get('id'))
-        return summary(borrower, loansByBorrower.get(id) ?? [], paymentsByLoan)
+        return summary(borrower, loansByBorrower.get(id) ?? [], paymentsByLoan, today)
       }),
     })
   })

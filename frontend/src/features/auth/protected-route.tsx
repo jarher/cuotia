@@ -1,4 +1,5 @@
 import { Navigate, Outlet } from 'react-router'
+import { TimeZonePrompt } from '@/features/timezone/timezone-prompt'
 import { authClient } from '@/lib/auth-client'
 
 export function ProtectedRoute() {
@@ -16,5 +17,10 @@ export function ProtectedRoute() {
     return <Navigate to="/ingreso" replace />
   }
 
-  return <Outlet />
+  return (
+    <>
+      <TimeZonePrompt />
+      <Outlet />
+    </>
+  )
 }

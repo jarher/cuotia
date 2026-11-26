@@ -1,8 +1,14 @@
 import axios from 'axios'
+import { getTimeZone } from './timezone'
 
 export const api = axios.create({
   baseURL: '/api',
   withCredentials: true,
+})
+
+api.interceptors.request.use((config) => {
+  config.headers.set('X-Time-Zone', getTimeZone())
+  return config
 })
 
 api.interceptors.response.use(

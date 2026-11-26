@@ -7,6 +7,11 @@ const loanDateSchema = z
   .string()
   .refine(isDateOnly, 'La fecha del préstamo no es válida')
 
+const dueDateSchema = z
+  .string()
+  .refine(isDateOnly, 'La fecha de pago no es válida')
+  .optional()
+
 const phoneSchema = z
   .string()
   .regex(/^[+\d\s-]+$/, 'El teléfono solo puede tener dígitos, espacios, + y guiones')
@@ -20,8 +25,18 @@ const loanSchema = z
   .object({
     principal: principalSchema,
     loanDate: loanDateSchema,
+    dueDate: dueDateSchema,
   })
   .strict()
+  .superRefine(({ loanDate, dueDate }, ctx) => {
+    if (dueDate && dueDate <= loanDate) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dueDate'],
+        message: 'La fecha de pago debe ser posterior a la fecha del préstamo',
+      })
+    }
+  })
 
 export const createBorrowerSchema = z
   .object({
