@@ -1,0 +1,43 @@
+import { DataTypes, Model, type Sequelize } from 'sequelize'
+
+export type LoanAttributes = {
+  id: number
+  borrowerId: number
+  scheme: 'simple' | 'none'
+  principal: string
+  loanDate: string
+  status: 'active' | 'paid'
+  createdAt: Date
+}
+
+export type LoanCreation = {
+  id?: number
+  borrowerId: number
+  scheme: 'simple' | 'none'
+  principal: string
+  loanDate: string
+  status?: 'active' | 'paid'
+  createdAt?: Date
+}
+
+export type LoanInstance = Model<LoanAttributes, LoanCreation> & LoanAttributes
+
+export function defineLoan(sequelize: Sequelize) {
+  return sequelize.define<LoanInstance, LoanCreation>(
+    'Loan',
+    {
+      id: { type: DataTypes.BIGINT, autoIncrement: true, primaryKey: true },
+      borrowerId: { type: DataTypes.BIGINT, field: 'borrower_id', allowNull: false },
+      scheme: { type: DataTypes.STRING(10), allowNull: false },
+      principal: { type: DataTypes.DECIMAL(14, 2), allowNull: false },
+      loanDate: { type: DataTypes.DATEONLY, field: 'loan_date', allowNull: false },
+      status: { type: DataTypes.STRING(10), allowNull: false },
+      createdAt: { type: DataTypes.DATE, field: 'created_at' },
+    },
+    {
+      tableName: 'loans',
+      timestamps: false,
+      underscored: true,
+    },
+  )
+}

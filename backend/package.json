@@ -6,7 +6,9 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "vitest run",
-    "migrate:auth": "tsx src/scripts/migrate-auth.ts"
+    "migrate:auth": "tsx src/scripts/migrate-auth.ts",
+    "migrate:domain": "tsx src/scripts/migrate-domain.ts",
+    "migrate": "npm run migrate:auth && npm run migrate:domain"
   },
   "dependencies": {
     "@better-auth/infra": "^0.4.31",
