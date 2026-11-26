@@ -1,0 +1,17 @@
+# entorno y secretos
+.env
+.env.*
+!.env.example
+
+# dependencias y compilados
+node_modules/
+dist/
+
+# pruebas y registros
+coverage/
+*.log
+
+# sistema operativo / editor
+.DS_Store
+.idea/
+.vscode/

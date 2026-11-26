@@ -1,0 +1,168 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Tokens taken from DESIGN.md (light) and DESIGN-DARK.md (dark).
+ * Action color uses `primary-container` in light and `primary-container` in
+ * dark, which are the teals used by the mockups for primary buttons.
+ */
+:root {
+  --background: #f7f9fb;
+  --foreground: #191c1e;
+  --card: #ffffff;
+  --card-foreground: #191c1e;
+  --popover: #ffffff;
+  --popover-foreground: #191c1e;
+  --primary: #0f766e;
+  --primary-hover: #115e59;
+  --primary-foreground: #ffffff;
+  --secondary: #eceef0;
+  --secondary-foreground: #191c1e;
+  --muted: #f2f4f6;
+  --muted-foreground: #475569;
+  --accent: #0f766e;
+  --accent-foreground: #a3faef;
+  --destructive: #ba1a1a;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #f2f4f6;
+  --ring: #0f766e;
+  --success: #15803d;
+  --warning: #b45309;
+
+  --surface-lowest: #ffffff;
+  --surface-low: #f2f4f6;
+  --surface-high: #e6e8ea;
+  --outline: #6e7977;
+  --outline-variant: #bdc9c6;
+
+  --heading-font: "Plus Jakarta Sans", system-ui, sans-serif;
+  --body-font: "Inter", system-ui, sans-serif;
+
+  --radius: 0.75rem;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0b1326;
+  --foreground: #dae2fd;
+  --card: #131b2e;
+  --card-foreground: #dae2fd;
+  --popover: #171f33;
+  --popover-foreground: #dae2fd;
+  --primary: #14b8a6;
+  --primary-hover: #2dd4bf;
+  --primary-foreground: #090d12;
+  --secondary: #222a3d;
+  --secondary-foreground: #dae2fd;
+  --muted: #171f33;
+  --muted-foreground: #94a3b8;
+  --accent: #4fdbc8;
+  --accent-foreground: #003731;
+  --destructive: #ffb4ab;
+  --destructive-foreground: #690005;
+  --border: #334155;
+  --input: #0b1326;
+  --ring: #14b8a6;
+  --success: #4fdbc8;
+  --warning: #7bd0ff;
+
+  --surface-lowest: #060e20;
+  --surface-low: #131b2e;
+  --surface-high: #222a3d;
+  --outline: #859490;
+  --outline-variant: #3c4947;
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--body-font);
+  --font-heading: var(--heading-font);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    min-height: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    min-height: 100svh;
+    margin: 0;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+}
+
+@layer components {
+  .text-headline {
+    font-family: var(--heading-font);
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 2.75rem;
+    letter-spacing: -0.02em;
+  }
+
+  .text-subtitle {
+    font-family: var(--body-font);
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.5rem;
+    color: var(--muted-foreground);
+  }
+
+  .text-field-label {
+    font-family: var(--body-font);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+  }
+
+  .text-field-help {
+    font-family: var(--body-font);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--muted-foreground);
+  }
+}
+
+@media (max-width: 640px) {
+  .text-headline {
+    font-size: 1.75rem;
+    line-height: 2.25rem;
+  }
+}

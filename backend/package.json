@@ -1,0 +1,32 @@
+{
+  "name": "backend",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "migrate:auth": "tsx src/scripts/migrate-auth.ts"
+  },
+  "dependencies": {
+    "@better-auth/infra": "^0.4.31",
+    "@hono/node-server": "^2.1.3",
+    "@hono/zod-validator": "^0.9.1",
+    "better-auth": "^1.7.27",
+    "date-fns": "^4.4.0",
+    "decimal.js": "^10.6.0",
+    "hono": "^4.13.16",
+    "pg": "^8.23.1",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.37.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "@types/pg": "^8.23.1",
+    "sequelize-cli": "^6.6.5",
+    "tsx": "^4.23.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  }
+}
