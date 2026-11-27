@@ -4,7 +4,7 @@ import {
   createBorrower,
   fetchBorrower,
   fetchBorrowers,
-  registerCapitalPayment,
+  registerPayment,
 } from './api'
 
 export const borrowersQueryKey = ['borrowers'] as const
@@ -56,8 +56,8 @@ export function useRegisterPayment() {
       input,
     }: {
       loanId: number
-      input: Parameters<typeof registerCapitalPayment>[1]
-    }) => registerCapitalPayment(loanId, input),
+      input: Parameters<typeof registerPayment>[1]
+    }) => registerPayment(loanId, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: borrowersQueryKey }),
   })
 }

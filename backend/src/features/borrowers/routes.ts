@@ -5,6 +5,7 @@ import type { Sequelize } from 'sequelize'
 import type { AppVariables } from '../../auth/session.js'
 import { todayDateOnly } from '../../shared/date.js'
 import { capitalBalance } from '../loans/balance.js'
+import { interestSchedule, type InterestSchedule } from '../loans/interest.js'
 import {
   borrowerStatus,
   collectionStatus,
@@ -52,15 +53,55 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
     return paymentsByLoan
   }
 
-  function balanceOf(loan: LoanInstance, paymentsByLoan: PaymentsByLoan): Decimal {
-    const payments = paymentsByLoan.get(Number(loan.get('id'))) ?? []
+  function paymentsOf(loan: LoanInstance, paymentsByLoan: PaymentsByLoan): PaymentInstance[] {
+    return paymentsByLoan.get(Number(loan.get('id'))) ?? []
+  }
 
+  function balanceOf(loan: LoanInstance, paymentsByLoan: PaymentsByLoan): Decimal {
     return capitalBalance(
       loan.get('principal'),
-      payments
+      paymentsOf(loan, paymentsByLoan)
         .filter((payment) => payment.get('type') === 'capital')
         .map((payment) => payment.get('amount')),
     )
+  }
+
+  function interestFor(
+    loan: LoanInstance,
+    paymentsByLoan: PaymentsByLoan,
+    today: string,
+  ): InterestSchedule {
+    const payments = paymentsOf(loan, paymentsByLoan)
+
+    return interestSchedule({
+      scheme: loan.get('scheme'),
+      principal: loan.get('principal'),
+      interestRate: loan.get('interestRate'),
+      loanDate: loan.get('loanDate'),
+      dueDate: loan.get('dueDate'),
+      capitalPayments: payments
+        .filter((payment) => payment.get('type') === 'capital')
+        .map((payment) => ({
+          amount: payment.get('amount'),
+          paidOn: payment.get('paidOn'),
+        })),
+      interestPayments: payments
+        .filter((payment) => payment.get('type') === 'interest')
+        .map((payment) => ({
+          amount: payment.get('amount'),
+          paidOn: payment.get('paidOn'),
+        })),
+      today,
+    })
+  }
+
+  function interestPaidFor(loan: LoanInstance, paymentsByLoan: PaymentsByLoan): Decimal {
+    return paymentsOf(loan, paymentsByLoan)
+      .filter((payment) => payment.get('type') === 'interest')
+      .reduce(
+        (total, payment) => total.plus(payment.get('amount')),
+        new Decimal(0),
+      )
   }
 
   function loansForStatus(
@@ -79,9 +120,18 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
     loans: LoanInstance[],
     paymentsByLoan: PaymentsByLoan,
     today: string,
+    interestPaidLoans: LoanInstance[] = loans,
   ) {
     const capital = loans.reduce(
       (total, loan) => total.plus(balanceOf(loan, paymentsByLoan)),
+      new Decimal(0),
+    )
+    const interest = loans.reduce(
+      (total, loan) => total.plus(interestFor(loan, paymentsByLoan, today).interestOwed),
+      new Decimal(0),
+    )
+    const paidInterest = interestPaidLoans.reduce(
+      (total, loan) => total.plus(interestPaidFor(loan, paymentsByLoan)),
       new Decimal(0),
     )
 
@@ -90,7 +140,8 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
       name: borrower.get('name'),
       phone: borrower.get('phone'),
       activeCapital: capital.toFixed(2),
-      interestOwed: '0.00',
+      interestOwed: interest.toFixed(2),
+      interestPaid: paidInterest.toFixed(2),
       activeLoans: loans.length,
       status: borrowerStatus(loansForStatus(loans, paymentsByLoan), today),
     }
@@ -105,14 +156,43 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
     }
   }
 
+  function collectionDueFor(
+    loan: LoanInstance,
+    balance: Decimal,
+    interestOwed: string,
+    today: string,
+  ) {
+    const dueDate = loan.get('dueDate')
+
+    if (
+      loan.get('scheme') !== 'simple' ||
+      loan.get('status') === 'paid' ||
+      !dueDate ||
+      dueDate > today
+    ) {
+      return null
+    }
+
+    const interest = new Decimal(interestOwed)
+
+    return {
+      date: dueDate,
+      capital: balance.toFixed(2),
+      interest: interest.toFixed(2),
+      total: balance.plus(interest).toFixed(2),
+    }
+  }
+
   function loanDetail(
     loan: LoanInstance,
     paymentsByLoan: PaymentsByLoan,
     today: string,
   ) {
     const id = Number(loan.get('id'))
-    const payments = paymentsByLoan.get(id) ?? []
-    const balance = balanceOf(loan, paymentsByLoan).toFixed(2)
+    const payments = paymentsOf(loan, paymentsByLoan)
+    const balanceDecimal = balanceOf(loan, paymentsByLoan)
+    const balance = balanceDecimal.toFixed(2)
+    const schedule = interestFor(loan, paymentsByLoan, today)
 
     return {
       id,
@@ -129,6 +209,12 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
         today,
       ),
       scheme: loan.get('scheme'),
+      interestRate: loan.get('interestRate'),
+      interestOwed: schedule.interestOwed,
+      interestPaid: interestPaidFor(loan, paymentsByLoan).toFixed(2),
+      nextInstallment: schedule.nextInstallment,
+      installments: schedule.installments,
+      collectionDue: collectionDueFor(loan, balanceDecimal, schedule.interestOwed, today),
       status: loan.get('status'),
       paidAt: loan.get('paidAt'),
       payments: payments.map(paymentDetail),
@@ -156,7 +242,8 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
     if (loan) {
       await Loan.create({
         borrowerId,
-        scheme: 'none',
+        scheme: loan.scheme,
+        interestRate: loan.scheme === 'simple' ? loan.interestRate ?? null : null,
         principal: loan.principal,
         loanDate: loan.loanDate,
         dueDate: loan.dueDate ?? null,
@@ -173,10 +260,9 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
     zValidator('json', addLoanSchema),
     async (c) => {
       const { id } = c.req.valid('param')
-      const { principal, loanDate, dueDate } = c.req.valid('json')
-      const userId = c.get('userId')
+      const { scheme, principal, interestRate, loanDate, dueDate } = c.req.valid('json')
 
-      const borrower = await Borrower.findOne({ where: { id, userId } })
+      const borrower = await Borrower.findOne({ where: { id, userId: c.get('userId') } })
 
       if (!borrower) {
         return c.json({ message: 'No se encontró el prestatario' }, 404)
@@ -184,7 +270,8 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
 
       const loan = await Loan.create({
         borrowerId: id,
-        scheme: 'none',
+        scheme,
+        interestRate: scheme === 'simple' ? interestRate ?? null : null,
         principal,
         loanDate,
         dueDate: dueDate ?? null,
@@ -196,6 +283,8 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
           loan: {
             id: Number(loan.get('id')),
             borrowerId: id,
+            scheme: loan.get('scheme'),
+            interestRate: loan.get('interestRate'),
             principal: loan.get('principal'),
             loanDate: loan.get('loanDate'),
             dueDate: loan.get('dueDate'),
@@ -230,7 +319,7 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
 
     return c.json({
       borrower: {
-        ...summary(borrower, activeLoans, paymentsByLoan, today),
+        ...summary(borrower, activeLoans, paymentsByLoan, today, loans),
         loans: loans.map((loan) => loanDetail(loan, paymentsByLoan, today)),
       },
     })

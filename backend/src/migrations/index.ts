@@ -66,6 +66,26 @@ const MIGRATIONS: Migration[] = [
       END $$;
     `,
   },
+  {
+    name: '004-add-loan-interest-rate',
+    sql: `
+      ALTER TABLE loans ADD COLUMN IF NOT EXISTS interest_rate NUMERIC(5,2);
+
+      DO $$
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_constraint WHERE conname = 'loans_interest_rate_check'
+        ) THEN
+          ALTER TABLE loans
+            ADD CONSTRAINT loans_interest_rate_check
+            CHECK (
+              (scheme = 'simple' AND interest_rate IS NOT NULL AND interest_rate > 0)
+              OR (scheme = 'none' AND interest_rate IS NULL)
+            );
+        END IF;
+      END $$;
+    `,
+  },
 ]
 
 export async function migrateDomain(sequelize: Sequelize): Promise<void> {

@@ -13,6 +13,10 @@ export function formatDateOnly(value: string): string {
   return match ? `${match[3]}/${match[2]}/${match[1]}` : value
 }
 
+export function formatRate(value: string): string {
+  return `${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(Number(value))} %`
+}
+
 export function initials(name: string): string {
   return name
     .trim()

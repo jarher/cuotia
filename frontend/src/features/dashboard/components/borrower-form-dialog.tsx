@@ -2,11 +2,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
 import { apiErrorMessage } from '@/features/borrowers/errors'
 import { useCreateBorrower } from '@/features/borrowers/hooks'
 import {
@@ -17,7 +18,9 @@ import {
 const EMPTY_FORM: BorrowerFormValues = {
   name: '',
   phone: '',
+  scheme: 'none',
   principal: '',
+  interestRate: '',
   loanDate: '',
   dueDate: '',
 }
@@ -37,11 +40,14 @@ export function BorrowerFormDialog({ open, onOpenChange }: Props) {
     handleSubmit,
     reset,
     setError,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<BorrowerFormValues>({
     resolver: zodResolver(borrowerFormSchema),
     defaultValues: EMPTY_FORM,
   })
+
+  const scheme = useWatch({ control, name: 'scheme' })
 
   useEffect(() => {
     if (open) {
@@ -56,6 +62,8 @@ export function BorrowerFormDialog({ open, onOpenChange }: Props) {
         name: values.name,
         phone: values.phone?.trim() || undefined,
         loan: {
+          scheme: values.scheme,
+          interestRate: values.scheme === 'simple' ? values.interestRate : undefined,
           principal: values.principal,
           loanDate: values.loanDate,
           dueDate: values.dueDate || undefined,
@@ -126,6 +134,18 @@ export function BorrowerFormDialog({ open, onOpenChange }: Props) {
               )}
             </div>
 
+            <div className="space-y-1.5">
+              <Label htmlFor="borrower-scheme">Esquema</Label>
+              <Select
+                id="borrower-scheme"
+                aria-invalid={Boolean(errors.scheme)}
+                {...register('scheme')}
+              >
+                <option value="none">Sin interés</option>
+                <option value="simple">Interés simple mensual</option>
+              </Select>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="borrower-principal">Capital prestado</Label>
@@ -155,6 +175,25 @@ export function BorrowerFormDialog({ open, onOpenChange }: Props) {
               </div>
             </div>
 
+            {scheme === 'simple' && (
+              <div className="space-y-1.5">
+                <Label htmlFor="borrower-interest-rate">Tasa mensual (%)</Label>
+                <Input
+                  id="borrower-interest-rate"
+                  inputMode="decimal"
+                  placeholder="5.00"
+                  aria-invalid={Boolean(errors.interestRate)}
+                  {...register('interestRate')}
+                />
+                {errors.interestRate && (
+                  <p className="text-[0.8125rem] text-destructive">
+                    {errors.interestRate.message}
+                  </p>
+                )}
+                <p className="text-field-help">Ej. 5 = 5 % mensual.</p>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <Label htmlFor="borrower-due-date">Fecha de pago (opcional)</Label>
               <Input
@@ -170,7 +209,9 @@ export function BorrowerFormDialog({ open, onOpenChange }: Props) {
             </div>
 
             <p className="text-field-help rounded-lg bg-muted px-3 py-2">
-              Sin interés · Puedes indicar cuándo cobrar el capital.
+              {scheme === 'simple'
+                ? 'La tasa se mantiene fija. Las cuotas se calculan sobre el saldo de capital de cada mes.'
+                : 'Sin interés · Puedes indicar cuándo cobrar el capital.'}
             </p>
 
             {errors.root?.message && <Alert>{errors.root.message}</Alert>}

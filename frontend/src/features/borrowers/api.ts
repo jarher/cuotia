@@ -27,7 +27,7 @@ export async function addLoan(borrowerId: number, input: AddLoanInput): Promise<
   await api.post(`/borrowers/${borrowerId}/loans`, input)
 }
 
-export async function registerCapitalPayment(
+export async function registerPayment(
   loanId: number,
   input: RegisterPaymentInput,
 ): Promise<PaymentResult> {

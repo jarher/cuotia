@@ -7,7 +7,7 @@ export const loanIdParamSchema = z.object({
 
 export const registerPaymentSchema = z
   .object({
-    type: z.literal('capital'),
+    type: z.enum(['capital', 'interest']),
     amount: moneySchema('El monto debe ser positivo y tener máximo 2 decimales'),
     paidOn: z.string().refine(isDateOnly, 'La fecha del pago no es válida'),
   })

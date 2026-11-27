@@ -28,6 +28,13 @@ const principalSchema = z
     'El capital debe ser mayor a 0 y tener máximo 2 decimales',
   )
 
+const interestRateSchema = z.string().refine(
+  (value) => value === '' || /^(?!0+(?:\.0+)?$)\d{1,3}(?:\.\d{1,2})?$/.test(value),
+  'La tasa debe ser mayor a 0 y tener máximo 2 decimales',
+)
+
+const schemeSchema = z.enum(['simple', 'none'])
+
 const loanDateSchema = z
   .string()
   .min(1, 'La fecha del préstamo es obligatoria')
@@ -53,6 +60,34 @@ const phoneSchema = z
     return digits.length >= 7 && digits.length <= 15
   }, 'El teléfono debe tener entre 7 y 15 dígitos; usa solo números, espacios, + y guiones')
 
+type LoanValues = {
+  scheme: 'simple' | 'none'
+  interestRate: string
+  loanDate: string
+  dueDate: string
+}
+
+function validateLoan(
+  { scheme, interestRate, loanDate, dueDate }: LoanValues,
+  ctx: z.RefinementCtx,
+) {
+  if (scheme === 'simple' && interestRate === '') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['interestRate'],
+      message: 'La tasa mensual es obligatoria con interés simple',
+    })
+  }
+
+  if (dueDate !== '' && dueDate <= loanDate) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['dueDate'],
+      message: 'La fecha de pago debe ser posterior a la fecha del préstamo',
+    })
+  }
+}
+
 export const borrowerFormSchema = z
   .object({
     name: z
@@ -61,37 +96,26 @@ export const borrowerFormSchema = z
       .min(1, 'El nombre es obligatorio')
       .max(100, 'El nombre no puede superar los 100 caracteres'),
     phone: phoneSchema,
+    scheme: schemeSchema,
     principal: principalSchema,
+    interestRate: interestRateSchema,
     loanDate: loanDateSchema,
     dueDate: dueDateSchema,
   })
-  .superRefine(({ loanDate, dueDate }, ctx) => {
-    if (dueDate !== '' && dueDate <= loanDate) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['dueDate'],
-        message: 'La fecha de pago debe ser posterior a la fecha del préstamo',
-      })
-    }
-  })
+  .superRefine(validateLoan)
 
 export const loanFormSchema = z
   .object({
+    scheme: schemeSchema,
     principal: principalSchema,
+    interestRate: interestRateSchema,
     loanDate: loanDateSchema,
     dueDate: dueDateSchema,
   })
-  .superRefine(({ loanDate, dueDate }, ctx) => {
-    if (dueDate !== '' && dueDate <= loanDate) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['dueDate'],
-        message: 'La fecha de pago debe ser posterior a la fecha del préstamo',
-      })
-    }
-  })
+  .superRefine(validateLoan)
 
 export const paymentFormSchema = z.object({
+  type: z.enum(['capital', 'interest']),
   amount: z
     .string()
     .regex(

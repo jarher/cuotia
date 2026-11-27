@@ -1,4 +1,4 @@
-import { ArrowLeft, RefreshCw, Wallet } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Check, Percent, RefreshCw, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { AppHeader } from '@/components/app-header'
@@ -9,7 +9,7 @@ import { BorrowerStatusChip } from '@/features/borrowers/components/borrower-sta
 import { LoanStatusChip } from '@/features/borrowers/components/loan-status-chip'
 import { PaymentFormDialog } from '@/features/borrowers/components/payment-form-dialog'
 import { isNotFoundError } from '@/features/borrowers/errors'
-import { formatAmount, formatDateOnly, initials } from '@/features/borrowers/format'
+import { formatAmount, formatDateOnly, formatRate, initials } from '@/features/borrowers/format'
 import { useBorrower } from '@/features/borrowers/hooks'
 import type { LoanSummary } from '@/features/borrowers/types'
 
@@ -128,7 +128,7 @@ export function BorrowerProfilePage() {
               </div>
             </Card>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Card className="p-5 sm:p-6">
                 <p className="flex items-center gap-2 text-xs tracking-wide text-muted-foreground uppercase">
                   <Wallet className="size-4" />
@@ -144,6 +144,24 @@ export function BorrowerProfilePage() {
                 </p>
                 <p className="font-heading mt-2 text-3xl font-semibold tabular-nums">
                   {borrower.activeLoans}
+                </p>
+              </Card>
+              <Card className="p-5 sm:p-6">
+                <p className="flex items-center gap-2 text-xs tracking-wide text-muted-foreground uppercase">
+                  <Percent className="size-4" />
+                  Interés adeudado
+                </p>
+                <p className="font-heading mt-2 text-3xl font-semibold tabular-nums">
+                  {formatAmount(borrower.interestOwed)}
+                </p>
+              </Card>
+              <Card className="p-5 sm:p-6">
+                <p className="flex items-center gap-2 text-xs tracking-wide text-muted-foreground uppercase">
+                  <Check className="size-4" />
+                  Intereses pagados
+                </p>
+                <p className="font-heading mt-2 text-3xl font-semibold tabular-nums">
+                  {formatAmount(borrower.interestPaid)}
                 </p>
               </Card>
             </div>
@@ -184,6 +202,11 @@ export function BorrowerProfilePage() {
                                 ? `Vence el ${formatDateOnly(loan.dueDate)}`
                                 : 'Fecha libre'}
                           </p>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {loan.scheme === 'simple' && loan.interestRate
+                              ? `Interés simple ${formatRate(loan.interestRate)} mensual`
+                              : 'Sin interés'}
+                          </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 sm:justify-end">
                           <div className="text-left sm:text-right">
@@ -202,24 +225,112 @@ export function BorrowerProfilePage() {
                               {formatAmount(loan.balance)}
                             </p>
                           </div>
-                          <LoanStatusChip status={loan.collectionStatus} />
-                          {loan.status === 'active' && Number(loan.balance) > 0 && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openPaymentDialog(loan)}
-                            >
-                              Registrar abono
-                            </Button>
+                          {loan.scheme === 'simple' && (
+                            <>
+                              <div className="text-left sm:text-right">
+                                <p className="text-xs tracking-wide text-muted-foreground uppercase">
+                                  Interés adeudado
+                                </p>
+                                <p className="font-heading font-semibold tabular-nums">
+                                  {formatAmount(loan.interestOwed)}
+                                </p>
+                              </div>
+                              <div className="text-left sm:text-right">
+                                <p className="text-xs tracking-wide text-muted-foreground uppercase">
+                                  Próxima cuota
+                                </p>
+                                {loan.nextInstallment ? (
+                                  <p className="font-heading font-semibold tabular-nums">
+                                    {formatDateOnly(loan.nextInstallment.dueDate)} ·{' '}
+                                    {formatAmount(loan.nextInstallment.amount)}
+                                  </p>
+                                ) : (
+                                  <p className="font-heading font-semibold text-muted-foreground">
+                                    —
+                                  </p>
+                                )}
+                              </div>
+                            </>
                           )}
+                          <LoanStatusChip status={loan.collectionStatus} />
+                          {loan.status === 'active' &&
+                            (Number(loan.balance) > 0 || Number(loan.interestOwed) > 0) && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openPaymentDialog(loan)}
+                              >
+                                Registrar pago
+                              </Button>
+                            )}
                         </div>
                       </div>
 
+                      {loan.collectionDue && (
+                        <div className="mt-4 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2.5 text-sm">
+                          <CalendarDays className="mt-0.5 size-4 shrink-0 text-warning" />
+                          <p>
+                            Cobro del {formatDateOnly(loan.collectionDue.date)}: capital{' '}
+                            <span className="font-semibold tabular-nums">
+                              {formatAmount(loan.collectionDue.capital)}
+                            </span>{' '}
+                            + intereses{' '}
+                            <span className="font-semibold tabular-nums">
+                              {formatAmount(loan.collectionDue.interest)}
+                            </span>{' '}
+                            ={' '}
+                            <span className="font-semibold tabular-nums">
+                              {formatAmount(loan.collectionDue.total)}
+                            </span>
+                          </p>
+                        </div>
+                      )}
+
+                      {loan.scheme === 'simple' && (
+                        <div className="mt-4 border-t border-border pt-3">
+                          <p className="text-xs tracking-wide text-muted-foreground uppercase">
+                            Cuotas de interés
+                          </p>
+                          {loan.installments.length === 0 ? (
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              Aún no hay cuotas generadas.
+                            </p>
+                          ) : (
+                            <ul className="mt-2 space-y-1.5">
+                              {loan.installments.map((installment) => (
+                                <li
+                                  key={installment.number}
+                                  className="flex items-center justify-between gap-3 text-sm"
+                                >
+                                  <span className="tabular-nums text-muted-foreground">
+                                    {formatDateOnly(installment.dueDate)}
+                                    {installment.paid && (
+                                      <span className="ml-2 text-success">Pagada</span>
+                                    )}
+                                  </span>
+                                  <span className="font-medium tabular-nums">
+                                    {formatAmount(installment.amount)}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+
                       <div className="mt-4 border-t border-border pt-3">
                         <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                          Abonos
+                          Pagos
                         </p>
+                        {loan.scheme === 'simple' && (
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            Intereses pagados:{' '}
+                            <span className="font-semibold tabular-nums">
+                              {formatAmount(loan.interestPaid)}
+                            </span>
+                          </p>
+                        )}
                         {loan.payments.length === 0 ? (
                           <p className="mt-1 text-sm text-muted-foreground">
                             Sin abonos registrados.
@@ -232,7 +343,8 @@ export function BorrowerProfilePage() {
                                 className="flex items-center justify-between gap-3 text-sm"
                               >
                                 <span className="tabular-nums text-muted-foreground">
-                                  {formatDateOnly(payment.paidOn)}
+                                  {formatDateOnly(payment.paidOn)} ·{' '}
+                                  {payment.type === 'interest' ? 'Interés' : 'Capital'}
                                 </span>
                                 <span className="font-medium tabular-nums">
                                   {formatAmount(payment.amount)}

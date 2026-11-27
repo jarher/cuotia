@@ -117,6 +117,14 @@ export function BorrowersCard({ onNewBorrower, onAddLoan }: Props) {
                     {formatAmount(borrower.activeCapital)}
                   </p>
                 </div>
+                <div className="min-w-28 text-left sm:text-right">
+                  <p className="text-xs tracking-wide text-muted-foreground uppercase">
+                    Interés adeudado
+                  </p>
+                  <p className="font-heading text-lg font-semibold tabular-nums">
+                    {formatAmount(borrower.interestOwed)}
+                  </p>
+                </div>
                 <div className="text-left sm:text-right">
                   <p className="text-xs tracking-wide text-muted-foreground uppercase">
                     Préstamos

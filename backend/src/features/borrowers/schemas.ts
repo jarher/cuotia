@@ -3,6 +3,13 @@ import { isDateOnly, moneySchema } from '../../shared/validation.js'
 
 const principalSchema = moneySchema('El capital debe ser positivo y tener máximo 2 decimales')
 
+const interestRateSchema = z
+  .string()
+  .regex(
+    /^(?!0+(?:\.0+)?$)\d{1,3}(?:\.\d{1,2})?$/,
+    'La tasa debe ser mayor a 0 y tener máximo 2 decimales',
+  )
+
 const loanDateSchema = z
   .string()
   .refine(isDateOnly, 'La fecha del préstamo no es válida')
@@ -23,12 +30,30 @@ const phoneSchema = z
 
 const loanSchema = z
   .object({
+    scheme: z.enum(['simple', 'none']).default('none'),
     principal: principalSchema,
+    interestRate: interestRateSchema.optional(),
     loanDate: loanDateSchema,
     dueDate: dueDateSchema,
   })
   .strict()
-  .superRefine(({ loanDate, dueDate }, ctx) => {
+  .superRefine(({ scheme, interestRate, loanDate, dueDate }, ctx) => {
+    if (scheme === 'simple' && !interestRate) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['interestRate'],
+        message: 'La tasa mensual es obligatoria con interés simple',
+      })
+    }
+
+    if (scheme === 'none' && interestRate !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['interestRate'],
+        message: 'La tasa solo se usa con interés simple',
+      })
+    }
+
     if (dueDate && dueDate <= loanDate) {
       ctx.addIssue({
         code: 'custom',

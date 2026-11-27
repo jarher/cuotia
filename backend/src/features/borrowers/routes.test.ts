@@ -73,6 +73,7 @@ describe('borrowers', () => {
           phone: '300 123 4567',
           activeCapital: '1000.00',
           interestOwed: '0.00',
+          interestPaid: '0.00',
           activeLoans: 1,
           status: 'up_to_date',
         },

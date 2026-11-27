@@ -1,6 +1,8 @@
+import { addMonths, format, parseISO, subMonths } from 'date-fns'
 import type { Hono } from 'hono'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { migrateDomain } from '../../migrations/index.js'
+import { todayDateOnly } from '../../shared/date.js'
 import { createTestApp, signUp } from '../../testing.js'
 
 const { app, sequelize, close } = createTestApp()
@@ -21,6 +23,7 @@ async function request(app: Hono, path: string, body: unknown, cookie?: string) 
     method: 'POST',
     headers: {
       'content-type': 'application/json',
+      'x-time-zone': 'UTC',
       ...(cookie ? { cookie } : {}),
     },
     body: JSON.stringify(body),
@@ -37,7 +40,9 @@ async function createLoan(principal: string, cookie: string): Promise<{ borrower
   expect(created.status).toBe(201)
 
   const { borrower } = (await created.json()) as { borrower: { id: number } }
-  const profile = await app.request(`/api/borrowers/${borrower.id}`, { headers: { cookie } })
+  const profile = await app.request(`/api/borrowers/${borrower.id}`, {
+    headers: { cookie, 'x-time-zone': 'UTC' },
+  })
   const body = await profile.json()
 
   return { borrowerId: borrower.id, loanId: body.borrower.loans[0].id as number }
@@ -53,8 +58,46 @@ function pay(loanId: number, amount: string, paidOn: string, cookie: string) {
 }
 
 async function profileOf(borrowerId: number, cookie: string) {
-  const response = await app.request(`/api/borrowers/${borrowerId}`, { headers: { cookie } })
+  const response = await app.request(`/api/borrowers/${borrowerId}`, {
+    headers: { cookie, 'x-time-zone': 'UTC' },
+  })
   return (await response.json()).borrower
+}
+
+function payWithType(
+  loanId: number,
+  type: string,
+  amount: string,
+  paidOn: string,
+  cookie: string,
+) {
+  return request(app, `/api/loans/${loanId}/payments`, { type, amount, paidOn }, cookie)
+}
+
+function dateMonthsAgo(months: number): string {
+  return format(subMonths(parseISO(todayDateOnly('UTC')), months), 'yyyy-MM-dd')
+}
+
+function oneMonthAfter(date: string): string {
+  return format(addMonths(parseISO(date), 1), 'yyyy-MM-dd')
+}
+
+async function createInterestLoan(cookie: string, loanDate: string) {
+  const created = await request(app, '/api/borrowers', {
+    name: 'Carlos Pérez',
+    loan: { scheme: 'simple', interestRate: '5.00', principal: '1000.00', loanDate },
+  }, cookie)
+  expect(created.status).toBe(201)
+
+  const { borrower } = (await created.json()) as { borrower: { id: number } }
+  const profile = await profileOf(borrower.id, cookie)
+
+  return { borrowerId: borrower.id, loanId: profile.loans[0].id as number }
+}
+
+async function signInFreshUser() {
+  expect((await signUp(app, 'prestamista')).status).toBe(200)
+  return signInCookie(app, 'prestamista')
 }
 
 describe('pagos de capital', () => {
@@ -215,17 +258,11 @@ describe('pagos de capital', () => {
     expect(response.status).toBe(400)
   })
 
-  it('rechaza un tipo de pago que no sea capital en esta historia', async () => {
-    expect((await signUp(app, 'prestamista')).status).toBe(200)
-    const cookie = await signInCookie(app, 'prestamista')
+  it('rechaza un tipo de pago desconocido', async () => {
+    const cookie = await signInFreshUser()
     const { loanId } = await createLoan('500.00', cookie)
 
-    const response = await request(
-      app,
-      `/api/loans/${loanId}/payments`,
-      { type: 'interest', amount: '100.00', paidOn: '2026-11-26' },
-      cookie,
-    )
+    const response = await payWithType(loanId, 'other', '100.00', '2026-11-26', cookie)
 
     expect(response.status).toBe(400)
   })
@@ -238,5 +275,141 @@ describe('pagos de capital', () => {
     })
 
     expect(response.status).toBe(401)
+  })
+
+  describe('pagos de interés', () => {
+    it('registra un pago de interés sin modificar el capital', async () => {
+      const cookie = await signInFreshUser()
+      const { borrowerId, loanId } = await createInterestLoan(cookie, dateMonthsAgo(1))
+      const today = todayDateOnly('UTC')
+
+      const response = await payWithType(loanId, 'interest', '20.00', today, cookie)
+
+      expect(response.status).toBe(201)
+      expect(await response.json()).toMatchObject({
+        payment: { type: 'interest', amount: '20.00', paidOn: today },
+        loan: { balance: '1000.00', interestOwed: '30.00', status: 'active' },
+      })
+
+      const profile = await profileOf(borrowerId, cookie)
+      expect(profile).toMatchObject({
+        activeCapital: '1000.00',
+        interestOwed: '30.00',
+        interestPaid: '20.00',
+      })
+      expect(profile.loans[0]).toMatchObject({
+        balance: '1000.00',
+        interestOwed: '30.00',
+        interestPaid: '20.00',
+      })
+      expect(profile.loans[0].installments[0]).toMatchObject({
+        paid: false,
+        paidAmount: '20.00',
+      })
+    })
+
+    it('aplica un pago que cubre varias cuotas a las más antiguas', async () => {
+      const cookie = await signInFreshUser()
+      const { borrowerId, loanId } = await createInterestLoan(cookie, dateMonthsAgo(2))
+      const today = todayDateOnly('UTC')
+
+      const response = await payWithType(loanId, 'interest', '75.00', today, cookie)
+
+      expect(response.status).toBe(201)
+      expect((await response.json()).loan.interestOwed).toBe('25.00')
+
+      const profile = await profileOf(borrowerId, cookie)
+      expect(profile.loans[0].installments.slice(0, 2)).toMatchObject([
+        { number: 1, paid: true, paidAmount: '50.00' },
+        { number: 2, paid: false, paidAmount: '25.00' },
+      ])
+      expect(profile.loans[0].interestPaid).toBe('75.00')
+    })
+
+    it('rechaza un pago de interés mayor al adeudado sin registrarlo', async () => {
+      const cookie = await signInFreshUser()
+      const { borrowerId, loanId } = await createInterestLoan(cookie, dateMonthsAgo(1))
+
+      const response = await payWithType(
+        loanId,
+        'interest',
+        '50.01',
+        todayDateOnly('UTC'),
+        cookie,
+      )
+
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({
+        message: 'El pago no puede superar el interés adeudado',
+      })
+      expect((await profileOf(borrowerId, cookie)).loans[0].payments).toEqual([])
+    })
+
+    it('rechaza un pago de interés cuando no hay interés adeudado', async () => {
+      const cookie = await signInFreshUser()
+      const { loanId } = await createInterestLoan(cookie, todayDateOnly('UTC'))
+
+      const response = await payWithType(
+        loanId,
+        'interest',
+        '10.00',
+        todayDateOnly('UTC'),
+        cookie,
+      )
+
+      expect(response.status).toBe(400)
+    })
+
+    it('rechaza pagos de interés en préstamos sin interés', async () => {
+      const cookie = await signInFreshUser()
+      const { loanId } = await createLoan('500.00', cookie)
+
+      const response = await payWithType(
+        loanId,
+        'interest',
+        '10.00',
+        todayDateOnly('UTC'),
+        cookie,
+      )
+
+      expect(response.status).toBe(400)
+    })
+
+    it('cierra el préstamo solo cuando capital e interés quedan en cero', async () => {
+      const cookie = await signInFreshUser()
+      const { borrowerId, loanId } = await createInterestLoan(cookie, dateMonthsAgo(1))
+      const today = todayDateOnly('UTC')
+
+      const capital = await payWithType(loanId, 'capital', '1000.00', today, cookie)
+      expect(capital.status).toBe(201)
+      const afterCapital = (await capital.json()) as { loan: { interestOwed: string } }
+      expect(afterCapital.loan).toMatchObject({ balance: '0.00', status: 'active', paidAt: null })
+      expect(Number(afterCapital.loan.interestOwed)).toBeGreaterThan(0)
+
+      const interest = await payWithType(
+        loanId,
+        'interest',
+        afterCapital.loan.interestOwed,
+        today,
+        cookie,
+      )
+
+      expect(interest.status).toBe(201)
+      expect(await interest.json()).toMatchObject({
+        loan: { balance: '0.00', interestOwed: '0.00', status: 'paid', paidAt: today },
+      })
+
+      const profile = await profileOf(borrowerId, cookie)
+      expect(profile).toMatchObject({
+        activeCapital: '0.00',
+        interestOwed: '0.00',
+        interestPaid: afterCapital.loan.interestOwed,
+        activeLoans: 0,
+      })
+      expect(profile.loans[0].payments.map((payment: { type: string }) => payment.type)).toEqual([
+        'interest',
+        'capital',
+      ])
+    })
   })
 })

@@ -2,18 +2,21 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { SelectMenu } from '@/components/ui/select-menu'
 import { apiErrorMessage } from '@/features/borrowers/errors'
 import { useAddLoan } from '@/features/borrowers/hooks'
 import { loanFormSchema, type LoanFormValues } from '@/features/borrowers/schemas'
 import type { BorrowerSummary } from '@/features/borrowers/types'
 
 const EMPTY_FORM: LoanFormValues = {
+  scheme: 'none',
   principal: '',
+  interestRate: '',
   loanDate: '',
   dueDate: '',
 }
@@ -35,11 +38,14 @@ export function LoanFormDialog({ borrower, open, onOpenChange }: Props) {
     handleSubmit,
     reset,
     setError,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<LoanFormValues>({
     resolver: zodResolver(loanFormSchema),
     defaultValues: EMPTY_FORM,
   })
+
+  const scheme = useWatch({ control, name: 'scheme' })
 
   useEffect(() => {
     if (open && borrowerId) {
@@ -57,6 +63,8 @@ export function LoanFormDialog({ borrower, open, onOpenChange }: Props) {
       await saveLoan({
         borrowerId,
         input: {
+          scheme: values.scheme,
+          interestRate: values.scheme === 'simple' ? values.interestRate : undefined,
           principal: values.principal,
           loanDate: values.loanDate,
           dueDate: values.dueDate || undefined,
@@ -99,6 +107,26 @@ export function LoanFormDialog({ borrower, open, onOpenChange }: Props) {
 
           <form onSubmit={onSubmit} noValidate className="mt-6 space-y-4">
             <div className="space-y-1.5">
+              <Label htmlFor="loan-scheme">Esquema</Label>
+              <Controller
+                control={control}
+                name="scheme"
+                render={({ field }) => (
+                  <SelectMenu
+                    id="loan-scheme"
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    invalid={Boolean(errors.scheme)}
+                    options={[
+                      { value: 'none', label: 'Sin interés' },
+                      { value: 'simple', label: 'Interés simple mensual' },
+                    ]}
+                  />
+                )}
+              />
+            </div>
+
+            <div className="space-y-1.5">
               <Label htmlFor="loan-principal">Capital</Label>
               <Input
                 id="loan-principal"
@@ -125,6 +153,25 @@ export function LoanFormDialog({ borrower, open, onOpenChange }: Props) {
               )}
             </div>
 
+            {scheme === 'simple' && (
+              <div className="space-y-1.5">
+                <Label htmlFor="loan-interest-rate">Tasa mensual (%)</Label>
+                <Input
+                  id="loan-interest-rate"
+                  inputMode="decimal"
+                  placeholder="5.00"
+                  aria-invalid={Boolean(errors.interestRate)}
+                  {...register('interestRate')}
+                />
+                {errors.interestRate && (
+                  <p className="text-[0.8125rem] text-destructive">
+                    {errors.interestRate.message}
+                  </p>
+                )}
+                <p className="text-field-help">Ej. 5 = 5 % mensual.</p>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <Label htmlFor="loan-due-date">Fecha de pago (opcional)</Label>
               <Input
@@ -140,7 +187,9 @@ export function LoanFormDialog({ borrower, open, onOpenChange }: Props) {
             </div>
 
             <p className="text-field-help rounded-lg bg-muted px-3 py-2">
-              Sin interés · Puedes indicar cuándo cobrar el capital.
+              {scheme === 'simple'
+                ? 'La tasa se mantiene fija. Las cuotas se calculan sobre el saldo de capital de cada mes.'
+                : 'Sin interés · Puedes indicar cuándo cobrar el capital.'}
             </p>
 
             {errors.root?.message && <Alert>{errors.root.message}</Alert>}

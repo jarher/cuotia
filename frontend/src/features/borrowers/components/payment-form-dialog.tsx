@@ -2,11 +2,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { SelectMenu } from '@/components/ui/select-menu'
 import { apiErrorMessage } from '@/features/borrowers/errors'
 import { formatAmount } from '@/features/borrowers/format'
 import { useRegisterPayment } from '@/features/borrowers/hooks'
@@ -14,6 +15,7 @@ import { paymentFormSchema, type PaymentFormValues } from '@/features/borrowers/
 import type { LoanSummary } from '@/features/borrowers/types'
 
 const EMPTY_FORM: PaymentFormValues = {
+  type: 'capital',
   amount: '',
   paidOn: '',
 }
@@ -32,38 +34,54 @@ export function PaymentFormDialog({ loan, open, onOpenChange }: Props) {
     reset,
     setValue,
     setError,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentFormSchema),
     defaultValues: EMPTY_FORM,
   })
 
+  const paymentType = useWatch({ control, name: 'type' })
+
   useEffect(() => {
     if (open && loan) {
-      reset(EMPTY_FORM)
+      reset({
+        ...EMPTY_FORM,
+        type: Number(loan.balance) > 0 ? 'capital' : 'interest',
+      })
       resetMutation()
     }
   }, [open, loan, reset, resetMutation])
+
+  const isInterest = paymentType === 'interest'
+  const limit = isInterest ? (loan?.interestOwed ?? '0.00') : (loan?.balance ?? '0.00')
+  const limitLabel = isInterest ? 'El interés adeudado' : 'El saldo'
+  const options = [
+    { value: 'capital', label: 'Abono de capital' },
+    ...(loan?.scheme === 'simple'
+      ? [{ value: 'interest', label: 'Pago de interés' }]
+      : []),
+  ]
 
   const onSubmit = handleSubmit(async (values) => {
     if (!loan) {
       return
     }
 
-    if (Number(values.amount) > Number(loan.balance)) {
-      setError('amount', { message: 'El monto no puede superar el saldo' })
+    if (Number(values.amount) > Number(limit)) {
+      setError('amount', { message: `El monto no puede superar ${limitLabel.toLowerCase()}` })
       return
     }
 
     try {
       await savePayment({
         loanId: loan.id,
-        input: { type: 'capital', ...values },
+        input: values,
       })
       onOpenChange(false)
     } catch (error) {
       setError('root', {
-        message: apiErrorMessage(error, 'No se pudo registrar el abono'),
+        message: apiErrorMessage(error, 'No se pudo registrar el pago'),
       })
     }
   })
@@ -76,10 +94,10 @@ export function PaymentFormDialog({ loan, open, onOpenChange }: Props) {
           <div className="flex items-start justify-between gap-4">
             <div>
               <Dialog.Title className="font-heading text-xl font-semibold tracking-tight">
-                Registrar abono de capital
+                Registrar pago
               </Dialog.Title>
               <Dialog.Description className="text-subtitle mt-1.5">
-                Abono a un préstamo sin interés.
+                Abona capital, paga intereses o ambos por separado.
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
@@ -96,12 +114,29 @@ export function PaymentFormDialog({ loan, open, onOpenChange }: Props) {
           </div>
 
           <form onSubmit={onSubmit} noValidate className="mt-6 space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="payment-type">Tipo de pago</Label>
+              <Controller
+                control={control}
+                name="type"
+                render={({ field }) => (
+                  <SelectMenu
+                    id="payment-type"
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={options}
+                  />
+                )}
+              />
+            </div>
+
             <p className="text-field-help rounded-lg bg-muted px-3 py-2">
-              Saldo actual: <span className="font-semibold tabular-nums">{formatAmount(loan?.balance ?? '0.00')}</span>
+              {limitLabel}:{' '}
+              <span className="font-semibold tabular-nums">{formatAmount(limit)}</span>
             </p>
 
             <div className="space-y-1.5">
-              <Label htmlFor="payment-amount">Monto del abono</Label>
+              <Label htmlFor="payment-amount">Monto del pago</Label>
               <Input
                 id="payment-amount"
                 inputMode="decimal"
@@ -117,9 +152,9 @@ export function PaymentFormDialog({ loan, open, onOpenChange }: Props) {
                 variant="link"
                 size="sm"
                 className="px-0"
-                onClick={() => setValue('amount', loan?.balance ?? '', { shouldValidate: true })}
+                onClick={() => setValue('amount', limit, { shouldValidate: true })}
               >
-                Usar saldo total
+                Usar total
               </Button>
             </div>
 
@@ -144,7 +179,7 @@ export function PaymentFormDialog({ loan, open, onOpenChange }: Props) {
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-                Registrar abono
+                Registrar pago
               </Button>
             </div>
           </form>
