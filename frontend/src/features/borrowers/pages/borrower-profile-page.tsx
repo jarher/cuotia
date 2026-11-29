@@ -1,4 +1,12 @@
-import { ArrowLeft, CalendarDays, Check, Percent, RefreshCw, Wallet } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CalendarDays,
+  Check,
+  Percent,
+  RefreshCw,
+  Wallet,
+} from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { AppHeader } from '@/components/app-header'
@@ -267,24 +275,44 @@ export function BorrowerProfilePage() {
                         </div>
                       </div>
 
-                      {loan.collectionDue && (
-                        <div className="mt-4 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2.5 text-sm">
-                          <CalendarDays className="mt-0.5 size-4 shrink-0 text-warning" />
+                      {loan.overdueAmounts ? (
+                        <div className="mt-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm">
+                          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
                           <p>
-                            Cobro del {formatDateOnly(loan.collectionDue.date)}: capital{' '}
+                            En mora: capital{' '}
                             <span className="font-semibold tabular-nums">
-                              {formatAmount(loan.collectionDue.capital)}
+                              {formatAmount(loan.overdueAmounts.capital)}
                             </span>{' '}
                             + intereses{' '}
                             <span className="font-semibold tabular-nums">
-                              {formatAmount(loan.collectionDue.interest)}
+                              {formatAmount(loan.overdueAmounts.interest)}
                             </span>{' '}
                             ={' '}
                             <span className="font-semibold tabular-nums">
-                              {formatAmount(loan.collectionDue.total)}
+                              {formatAmount(loan.overdueAmounts.total)}
                             </span>
                           </p>
                         </div>
+                      ) : (
+                        loan.collectionDue && (
+                          <div className="mt-4 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2.5 text-sm">
+                            <CalendarDays className="mt-0.5 size-4 shrink-0 text-warning" />
+                            <p>
+                              Cobro del {formatDateOnly(loan.collectionDue.date)}: capital{' '}
+                              <span className="font-semibold tabular-nums">
+                                {formatAmount(loan.collectionDue.capital)}
+                              </span>{' '}
+                              + intereses{' '}
+                              <span className="font-semibold tabular-nums">
+                                {formatAmount(loan.collectionDue.interest)}
+                              </span>{' '}
+                              ={' '}
+                              <span className="font-semibold tabular-nums">
+                                {formatAmount(loan.collectionDue.total)}
+                              </span>
+                            </p>
+                          </div>
+                        )
                       )}
 
                       {loan.scheme === 'simple' && (

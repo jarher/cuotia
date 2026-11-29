@@ -1,5 +1,10 @@
+import { Decimal } from 'decimal.js'
 import { describe, expect, it } from 'vitest'
-import { interestSchedule, type InterestScheduleInput } from './interest.js'
+import {
+  interestDueBreakdown,
+  interestSchedule,
+  type InterestScheduleInput,
+} from './interest.js'
 
 function schedule(overrides: Partial<InterestScheduleInput> = {}) {
   return interestSchedule({
@@ -201,6 +206,64 @@ describe('cuotas de interés simple', () => {
       installments: [],
       interestOwed: '0.00',
       nextInstallment: null,
+    })
+  })
+})
+
+describe('desglose de interés vencido', () => {
+  it('separa la cuota que vence hoy de la que venció ayer', () => {
+    const result = schedule()
+
+    expect(interestDueBreakdown(result.installments, '2026-02-10')).toEqual({
+      overdueInterest: '0.00',
+      dueTodayInterest: '50.00',
+    })
+    expect(interestDueBreakdown(result.installments, '2026-02-11')).toEqual({
+      overdueInterest: '50.00',
+      dueTodayInterest: '0.00',
+    })
+  })
+
+  it('suma las cuotas vencidas sin cubrir y coincide con el interés adeudado', () => {
+    const result = schedule({ today: '2026-04-10' })
+    const breakdown = interestDueBreakdown(result.installments, '2026-04-10')
+
+    expect(breakdown).toEqual({
+      overdueInterest: '100.00',
+      dueTodayInterest: '50.00',
+    })
+    expect(
+      new Decimal(breakdown.overdueInterest).plus(breakdown.dueTodayInterest).toFixed(2),
+    ).toBe(result.interestOwed)
+  })
+
+  it('descuenta los abonos parciales del interés vencido', () => {
+    const result = schedule({
+      interestPayments: [{ amount: '20.00', paidOn: '2026-02-10' }],
+      today: '2026-02-11',
+    })
+
+    expect(interestDueBreakdown(result.installments, '2026-02-11')).toEqual({
+      overdueInterest: '30.00',
+      dueTodayInterest: '0.00',
+    })
+  })
+
+  it('detecta cuotas vencidas aunque la fecha pactada sea futura', () => {
+    const result = schedule({ dueDate: '2026-05-10', today: '2026-03-15' })
+
+    expect(interestDueBreakdown(result.installments, '2026-03-15')).toEqual({
+      overdueInterest: '100.00',
+      dueTodayInterest: '0.00',
+    })
+  })
+
+  it('devuelve cero cuando no hay cuotas', () => {
+    const result = schedule({ scheme: 'none', interestRate: null })
+
+    expect(interestDueBreakdown(result.installments, '2026-02-11')).toEqual({
+      overdueInterest: '0.00',
+      dueTodayInterest: '0.00',
     })
   })
 })

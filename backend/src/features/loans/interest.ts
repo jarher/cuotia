@@ -40,6 +40,11 @@ export type InterestSchedule = {
   nextInstallment: NextInstallment | null
 }
 
+export type InterestDueBreakdown = {
+  overdueInterest: string
+  dueTodayInterest: string
+}
+
 const EMPTY_SCHEDULE: InterestSchedule = {
   installments: [],
   interestOwed: '0.00',
@@ -81,6 +86,33 @@ function totalPaid(payments: LoanPaymentRecord[]): Decimal {
     (total, payment) => total.plus(payment.amount),
     new Decimal(0),
   )
+}
+
+export function interestDueBreakdown(
+  installments: Installment[],
+  today: string,
+): InterestDueBreakdown {
+  let overdueInterest = new Decimal(0)
+  let dueTodayInterest = new Decimal(0)
+
+  for (const installment of installments) {
+    const pending = new Decimal(installment.amount).minus(installment.paidAmount)
+
+    if (pending.lte(0)) {
+      continue
+    }
+
+    if (installment.dueDate < today) {
+      overdueInterest = overdueInterest.plus(pending)
+    } else if (installment.dueDate === today) {
+      dueTodayInterest = dueTodayInterest.plus(pending)
+    }
+  }
+
+  return {
+    overdueInterest: overdueInterest.toFixed(2),
+    dueTodayInterest: dueTodayInterest.toFixed(2),
+  }
 }
 
 export function interestSchedule(input: InterestScheduleInput): InterestSchedule {

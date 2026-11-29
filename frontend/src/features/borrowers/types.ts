@@ -43,6 +43,12 @@ export type CollectionDue = {
   total: string
 }
 
+export type OverdueAmounts = {
+  capital: string
+  interest: string
+  total: string
+}
+
 export type LoanSummary = {
   id: number
   principal: string
@@ -57,6 +63,7 @@ export type LoanSummary = {
   nextInstallment: NextInstallment | null
   installments: Installment[]
   collectionDue: CollectionDue | null
+  overdueAmounts: OverdueAmounts | null
   status: LoanStatus
   paidAt: string | null
   payments: PaymentSummary[]

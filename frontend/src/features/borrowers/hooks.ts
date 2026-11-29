@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
+import { dashboardQueryKey } from '../dashboard/hooks'
 import {
   addLoan,
   createBorrower,
@@ -11,6 +17,13 @@ export const borrowersQueryKey = ['borrowers'] as const
 
 export function borrowerQueryKey(id: number) {
   return ['borrowers', id] as const
+}
+
+function invalidatePortfolio(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: borrowersQueryKey }),
+    queryClient.invalidateQueries({ queryKey: dashboardQueryKey }),
+  ])
 }
 
 export function useBorrowers() {
@@ -33,7 +46,7 @@ export function useCreateBorrower() {
 
   return useMutation({
     mutationFn: createBorrower,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: borrowersQueryKey }),
+    onSuccess: () => invalidatePortfolio(queryClient),
   })
 }
 
@@ -43,7 +56,7 @@ export function useAddLoan() {
   return useMutation({
     mutationFn: ({ borrowerId, input }: { borrowerId: number; input: Parameters<typeof addLoan>[1] }) =>
       addLoan(borrowerId, input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: borrowersQueryKey }),
+    onSuccess: () => invalidatePortfolio(queryClient),
   })
 }
 
@@ -58,6 +71,6 @@ export function useRegisterPayment() {
       loanId: number
       input: Parameters<typeof registerPayment>[1]
     }) => registerPayment(loanId, input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: borrowersQueryKey }),
+    onSuccess: () => invalidatePortfolio(queryClient),
   })
 }

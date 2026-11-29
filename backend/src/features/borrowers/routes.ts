@@ -5,7 +5,11 @@ import type { Sequelize } from 'sequelize'
 import type { AppVariables } from '../../auth/session.js'
 import { todayDateOnly } from '../../shared/date.js'
 import { capitalBalance } from '../loans/balance.js'
-import { interestSchedule, type InterestSchedule } from '../loans/interest.js'
+import {
+  interestDueBreakdown,
+  interestSchedule,
+  type InterestSchedule,
+} from '../loans/interest.js'
 import {
   borrowerStatus,
   collectionStatus,
@@ -107,11 +111,14 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
   function loansForStatus(
     loans: LoanInstance[],
     paymentsByLoan: PaymentsByLoan,
+    schedules: InterestSchedule[],
+    today: string,
   ): LoanForStatus[] {
-    return loans.map((loan) => ({
+    return loans.map((loan, index) => ({
       status: loan.get('status'),
       dueDate: loan.get('dueDate'),
       balance: balanceOf(loan, paymentsByLoan),
+      ...interestDueBreakdown(schedules[index]?.installments ?? [], today),
     }))
   }
 
@@ -122,12 +129,13 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
     today: string,
     interestPaidLoans: LoanInstance[] = loans,
   ) {
+    const schedules = loans.map((loan) => interestFor(loan, paymentsByLoan, today))
     const capital = loans.reduce(
       (total, loan) => total.plus(balanceOf(loan, paymentsByLoan)),
       new Decimal(0),
     )
-    const interest = loans.reduce(
-      (total, loan) => total.plus(interestFor(loan, paymentsByLoan, today).interestOwed),
+    const interest = schedules.reduce(
+      (total, schedule) => total.plus(schedule.interestOwed),
       new Decimal(0),
     )
     const paidInterest = interestPaidLoans.reduce(
@@ -143,7 +151,7 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
       interestOwed: interest.toFixed(2),
       interestPaid: paidInterest.toFixed(2),
       activeLoans: loans.length,
-      status: borrowerStatus(loansForStatus(loans, paymentsByLoan), today),
+      status: borrowerStatus(loansForStatus(loans, paymentsByLoan, schedules, today), today),
     }
   }
 
@@ -193,6 +201,15 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
     const balanceDecimal = balanceOf(loan, paymentsByLoan)
     const balance = balanceDecimal.toFixed(2)
     const schedule = interestFor(loan, paymentsByLoan, today)
+    const collection = collectionStatus(
+      {
+        status: loan.get('status'),
+        dueDate: loan.get('dueDate'),
+        balance,
+        ...interestDueBreakdown(schedule.installments, today),
+      },
+      today,
+    )
 
     return {
       id,
@@ -200,14 +217,7 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
       balance,
       loanDate: loan.get('loanDate'),
       dueDate: loan.get('dueDate'),
-      collectionStatus: collectionStatus(
-        {
-          status: loan.get('status'),
-          dueDate: loan.get('dueDate'),
-          balance,
-        },
-        today,
-      ),
+      collectionStatus: collection,
       scheme: loan.get('scheme'),
       interestRate: loan.get('interestRate'),
       interestOwed: schedule.interestOwed,
@@ -215,6 +225,14 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
       nextInstallment: schedule.nextInstallment,
       installments: schedule.installments,
       collectionDue: collectionDueFor(loan, balanceDecimal, schedule.interestOwed, today),
+      overdueAmounts:
+        collection === 'overdue'
+          ? {
+              capital: balance,
+              interest: schedule.interestOwed,
+              total: balanceDecimal.plus(schedule.interestOwed).toFixed(2),
+            }
+          : null,
       status: loan.get('status'),
       paidAt: loan.get('paidAt'),
       payments: payments.map(paymentDetail),

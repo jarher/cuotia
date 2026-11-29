@@ -60,3 +60,35 @@ describe('estado de cobro de capital', () => {
     expect(borrowerStatus(loans, today)).toBe('up_to_date')
   })
 })
+
+describe('estado de cobro de intereses', () => {
+  it('marca mora por interés vencido con fecha libre', () => {
+    expect(collectionStatus(loan({ overdueInterest: '50.00' }), today)).toBe('overdue')
+  })
+
+  it('marca cobro hoy por interés que vence hoy', () => {
+    expect(collectionStatus(loan({ dueTodayInterest: '50.00' }), today)).toBe('due_today')
+  })
+
+  it('marca mora por interés vencido aunque el capital esté saldado', () => {
+    expect(
+      collectionStatus(loan({ balance: '0.00', overdueInterest: '50.00' }), today),
+    ).toBe('overdue')
+  })
+
+  it('no marca mora por una cuota que vence hoy', () => {
+    expect(collectionStatus(loan({ dueTodayInterest: '50.00' }), today)).toBe('due_today')
+  })
+
+  it('sigue sin estado a los préstamos pagados', () => {
+    expect(
+      collectionStatus(loan({ status: 'paid', overdueInterest: '50.00' }), today),
+    ).toBeNull()
+  })
+
+  it('da prioridad a la mora de interés sobre el cobro de capital de hoy', () => {
+    const loans = [loan({ dueDate: today }), loan({ overdueInterest: '50.00' })]
+
+    expect(borrowerStatus(loans, today)).toBe('overdue')
+  })
+})

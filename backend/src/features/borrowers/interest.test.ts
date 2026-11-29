@@ -153,7 +153,7 @@ describe('interés simple y fecha pactada', () => {
     }
     const loan = borrower.loans[0]
 
-    expect(borrower.status).toBe('due_today')
+    expect(borrower.status).toBe('overdue')
     expect(loan.installments.slice(0, 2)).toMatchObject([
       { dueDate: nextMonth(loanDate), amount: '50.00' },
       { dueDate: today, amount: '50.00' },
@@ -164,6 +164,77 @@ describe('interés simple y fecha pactada', () => {
       capital: '1000.00',
       interest: '100.00',
       total: '1100.00',
+    })
+  })
+
+  it('muestra en mora una cuota vencida sin pagar con fecha libre', async () => {
+    const cookie = await signInFreshUser()
+    const today = todayDateOnly('UTC')
+    const loanDate = shiftDays(monthsAgo(today, 1), -1)
+
+    const { borrowerId } = await createSimpleLoan(cookie, {
+      principal: '1000.00',
+      loanDate,
+    })
+
+    const list = await app.request('/api/borrowers', {
+      headers: { cookie, 'x-time-zone': 'UTC' },
+    })
+    expect(await list.json()).toMatchObject({
+      borrowers: [{ status: 'overdue', interestOwed: '50.00' }],
+    })
+
+    const response = await profileOf(borrowerId, cookie)
+    const { borrower } = (await response.json()) as {
+      borrower: {
+        status: string
+        loans: {
+          collectionStatus: string
+          interestOwed: string
+          overdueAmounts: { capital: string; interest: string; total: string } | null
+        }[]
+      }
+    }
+
+    expect(borrower.status).toBe('overdue')
+    expect(borrower.loans[0]).toMatchObject({
+      collectionStatus: 'overdue',
+      interestOwed: '50.00',
+      overdueAmounts: { capital: '1000.00', interest: '50.00', total: '1050.00' },
+    })
+  })
+
+  it('mantiene la mora de interés cuando el capital ya está saldado', async () => {
+    const cookie = await signInFreshUser()
+    const today = todayDateOnly('UTC')
+    const { borrowerId, loanId } = await createSimpleLoan(cookie, {
+      principal: '1000.00',
+      loanDate: shiftDays(monthsAgo(today, 1), -1),
+    })
+
+    const paid = await request(
+      app,
+      `/api/loans/${loanId}/payments`,
+      { type: 'capital', amount: '1000.00', paidOn: today },
+      cookie,
+    )
+    expect(paid.status).toBe(201)
+
+    const response = await profileOf(borrowerId, cookie)
+    const { borrower } = (await response.json()) as {
+      borrower: {
+        status: string
+        loans: {
+          collectionStatus: string | null
+          overdueAmounts: { capital: string; interest: string; total: string } | null
+        }[]
+      }
+    }
+
+    expect(borrower.status).toBe('overdue')
+    expect(borrower.loans[0]).toMatchObject({
+      collectionStatus: 'overdue',
+      overdueAmounts: { capital: '0.00', interest: '100.00', total: '100.00' },
     })
   })
 

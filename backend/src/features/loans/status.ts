@@ -8,26 +8,37 @@ export type LoanForStatus = {
   status: 'active' | 'paid'
   dueDate: string | null
   balance: string | Decimal
+  overdueInterest?: string | Decimal
+  dueTodayInterest?: string | Decimal
 }
 
 export function collectionStatus(
   loan: LoanForStatus,
   today: string,
 ): CollectionStatus {
-  if (loan.status === 'paid' || new Decimal(loan.balance).lte(0)) {
+  if (loan.status === 'paid') {
     return null
   }
 
-  if (!loan.dueDate) {
-    return 'up_to_date'
-  }
+  const balance = new Decimal(loan.balance)
+  const overdueInterest = new Decimal(loan.overdueInterest ?? 0)
+  const dueTodayInterest = new Decimal(loan.dueTodayInterest ?? 0)
 
-  if (loan.dueDate < today) {
+  const interestOverdue = overdueInterest.gt(0)
+  const interestDueToday = dueTodayInterest.gt(0)
+  const capitalOverdue = Boolean(loan.dueDate && loan.dueDate < today && balance.gt(0))
+  const capitalDueToday = loan.dueDate === today && balance.gt(0)
+
+  if (interestOverdue || capitalOverdue) {
     return 'overdue'
   }
 
-  if (loan.dueDate === today) {
+  if (interestDueToday || capitalDueToday) {
     return 'due_today'
+  }
+
+  if (balance.lte(0)) {
+    return null
   }
 
   return 'up_to_date'

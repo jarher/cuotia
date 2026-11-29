@@ -5,7 +5,14 @@ import { Button } from '@/components/ui/button'
 import { BorrowerStatusChip } from '@/features/borrowers/components/borrower-status-chip'
 import { formatAmount, initials } from '@/features/borrowers/format'
 import { useBorrowers } from '@/features/borrowers/hooks'
-import type { BorrowerSummary } from '@/features/borrowers/types'
+import type { BorrowerStatus, BorrowerSummary } from '@/features/borrowers/types'
+import { cn } from '@/lib/utils'
+
+const STATUS_ORDER: Record<BorrowerStatus, number> = {
+  overdue: 0,
+  due_today: 1,
+  up_to_date: 2,
+}
 
 function LoadingRows() {
   return (
@@ -33,6 +40,9 @@ type Props = {
 export function BorrowersCard({ onNewBorrower, onAddLoan }: Props) {
   const { data: borrowers = [], isPending, isError, refetch, isFetching } = useBorrowers()
   const countLabel = `${borrowers.length} ${borrowers.length === 1 ? 'prestatario' : 'prestatarios'}`
+  const orderedBorrowers = [...borrowers].sort(
+    (left, right) => STATUS_ORDER[left.status] - STATUS_ORDER[right.status],
+  )
 
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_20px_-2px_rgba(9,13,18,0.6)]">
@@ -83,10 +93,13 @@ export function BorrowersCard({ onNewBorrower, onAddLoan }: Props) {
         </div>
       ) : (
         <ul className="divide-y divide-border">
-          {borrowers.map((borrower) => (
+          {orderedBorrowers.map((borrower) => (
             <li
               key={borrower.id}
-              className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+              className={cn(
+                'flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6',
+                borrower.status === 'overdue' && 'bg-destructive/5',
+              )}
             >
               <div className="flex min-w-0 items-center gap-3">
                 <div
