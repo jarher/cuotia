@@ -8,9 +8,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { apiErrorMessage } from '@/features/borrowers/errors'
-import { useAddLoan } from '@/features/borrowers/hooks'
+import { useAddLoan, useUpdateLoan } from '@/features/borrowers/hooks'
 import { loanFormSchema, type LoanFormValues } from '@/features/borrowers/schemas'
-import type { BorrowerSummary } from '@/features/borrowers/types'
+import type { BorrowerSummary, LoanSummary } from '@/features/borrowers/types'
 import { LoanOptions } from './loan-options'
 
 const EMPTY_FORM: LoanFormValues = {
@@ -23,16 +23,22 @@ const EMPTY_FORM: LoanFormValues = {
 
 type Props = {
   borrower: BorrowerSummary | null
+  loan?: LoanSummary | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-export function LoanFormDialog({ borrower, open, onOpenChange }: Props) {
+export function LoanFormDialog({ borrower, loan, open, onOpenChange }: Props) {
   const borrowerId = borrower?.id
+  const isEditing = Boolean(loan)
   const {
-    mutateAsync: saveLoan,
-    reset: resetMutation,
+    mutateAsync: add,
+    reset: resetAddMutation,
   } = useAddLoan()
+  const {
+    mutateAsync: update,
+    reset: resetUpdateMutation,
+  } = useUpdateLoan()
   const {
     register,
     handleSubmit,
@@ -50,31 +56,48 @@ export function LoanFormDialog({ borrower, open, onOpenChange }: Props) {
 
   useEffect(() => {
     if (open && borrowerId) {
-      reset(EMPTY_FORM)
-      resetMutation()
+      reset(
+        loan
+          ? {
+              scheme: loan.scheme,
+              principal: loan.principal,
+              interestRate: loan.interestRate ?? '',
+              loanDate: loan.loanDate,
+              dueDate: loan.dueDate ?? '',
+            }
+          : EMPTY_FORM,
+      )
+      resetAddMutation()
+      resetUpdateMutation()
     }
-  }, [open, borrowerId, reset, resetMutation])
+  }, [open, borrowerId, loan, reset, resetAddMutation, resetUpdateMutation])
 
   const onSubmit = handleSubmit(async (values) => {
     if (!borrowerId) {
       return
     }
 
+    const input = {
+      scheme: values.scheme,
+      interestRate: values.scheme === 'simple' ? values.interestRate : undefined,
+      principal: values.principal,
+      loanDate: values.loanDate,
+      dueDate: values.dueDate || undefined,
+    }
+
     try {
-      await saveLoan({
-        borrowerId,
-        input: {
-          scheme: values.scheme,
-          interestRate: values.scheme === 'simple' ? values.interestRate : undefined,
-          principal: values.principal,
-          loanDate: values.loanDate,
-          dueDate: values.dueDate || undefined,
-        },
-      })
+      if (loan) {
+        await update({ loanId: loan.id, input })
+      } else {
+        await add({ borrowerId, input })
+      }
       onOpenChange(false)
     } catch (error) {
       setError('root', {
-        message: apiErrorMessage(error, 'No se pudo agregar el préstamo'),
+        message: apiErrorMessage(
+          error,
+          isEditing ? 'No se pudo editar el préstamo' : 'No se pudo agregar el préstamo',
+        ),
       })
     }
   })
@@ -87,10 +110,14 @@ export function LoanFormDialog({ borrower, open, onOpenChange }: Props) {
           <div className="flex items-start justify-between gap-4">
             <div>
               <Dialog.Title className="font-heading text-xl font-semibold tracking-tight">
-                Agregar préstamo a {borrower?.name ?? ''}
+                {isEditing
+                  ? `Editar préstamo de ${borrower?.name ?? ''}`
+                  : `Agregar préstamo a ${borrower?.name ?? ''}`}
               </Dialog.Title>
               <Dialog.Description className="text-subtitle mt-1.5">
-                Suma capital vigente a este prestatario.
+                {isEditing
+                  ? 'Corrige los datos del préstamo. Solo se permite si no tiene pagos.'
+                  : 'Suma capital vigente a este prestatario.'}
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
@@ -188,7 +215,7 @@ export function LoanFormDialog({ borrower, open, onOpenChange }: Props) {
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-                Guardar préstamo
+                {isEditing ? 'Guardar cambios' : 'Guardar préstamo'}
               </Button>
             </div>
           </form>

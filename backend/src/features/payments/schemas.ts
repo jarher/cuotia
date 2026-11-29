@@ -5,6 +5,11 @@ export const loanIdParamSchema = z.object({
   id: z.coerce.number().int().positive(),
 })
 
+export const paymentVoidParamSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  paymentId: z.coerce.number().int().positive(),
+})
+
 export const registerPaymentSchema = z
   .object({
     type: z.enum(['capital', 'interest']),

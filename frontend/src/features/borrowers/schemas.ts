@@ -88,13 +88,20 @@ function validateLoan(
   }
 }
 
+const nameSchema = z
+  .string()
+  .trim()
+  .min(1, 'El nombre es obligatorio')
+  .max(100, 'El nombre no puede superar los 100 caracteres')
+
+export const editBorrowerFormSchema = z.object({
+  name: nameSchema,
+  phone: phoneSchema,
+})
+
 export const borrowerFormSchema = z
   .object({
-    name: z
-      .string()
-      .trim()
-      .min(1, 'El nombre es obligatorio')
-      .max(100, 'El nombre no puede superar los 100 caracteres'),
+    name: nameSchema,
     phone: phoneSchema,
     scheme: schemeSchema,
     principal: principalSchema,
@@ -128,6 +135,7 @@ export const paymentFormSchema = z.object({
     .refine(isDateOnly, 'La fecha del pago no es válida'),
 })
 
+export type EditBorrowerFormValues = z.infer<typeof editBorrowerFormSchema>
 export type BorrowerFormValues = z.infer<typeof borrowerFormSchema>
 export type LoanFormValues = z.infer<typeof loanFormSchema>
 export type PaymentFormValues = z.infer<typeof paymentFormSchema>

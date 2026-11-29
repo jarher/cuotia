@@ -25,6 +25,20 @@ async function request(app: Hono, path: string, body: unknown, cookie: string) {
   })
 }
 
+async function send(
+  app: Hono,
+  method: 'PATCH' | 'DELETE',
+  path: string,
+  body: unknown,
+  cookie: string,
+) {
+  return app.request(path, {
+    method,
+    headers: { 'content-type': 'application/json', cookie },
+    body: method === 'DELETE' ? undefined : JSON.stringify(body),
+  })
+}
+
 describe('borrowers', () => {
   beforeAll(async () => {
     await migrateDomain(sequelize)
@@ -285,6 +299,109 @@ describe('borrowers', () => {
       cookie,
     )
     expect(added.status).toBe(404)
+  })
+
+  it('edita el nombre y el teléfono de un prestatario y refresca perfil y listado', async () => {
+    expect((await signUp(app, 'prestamista')).status).toBe(200)
+    const cookie = await signInCookie(app, 'prestamista')
+
+    const created = await request(
+      app,
+      '/api/borrowers',
+      {
+        name: 'Carlos Pérez',
+        phone: '300 123 4567',
+        loan: { principal: '500.00', loanDate: '2026-11-20' },
+      },
+      cookie,
+    )
+    const { borrower } = (await created.json()) as { borrower: { id: number } }
+
+    const updated = await send(
+      app,
+      'PATCH',
+      `/api/borrowers/${borrower.id}`,
+      { name: 'Carlos Pérez García', phone: '311 987 6543' },
+      cookie,
+    )
+
+    expect(updated.status).toBe(200)
+    expect((await updated.json()).borrower).toMatchObject({
+      name: 'Carlos Pérez García',
+      phone: '311 987 6543',
+      activeCapital: '500.00',
+    })
+
+    const profile = await app.request(`/api/borrowers/${borrower.id}`, { headers: { cookie } })
+    expect((await profile.json()).borrower).toMatchObject({
+      name: 'Carlos Pérez García',
+      phone: '311 987 6543',
+    })
+
+    const list = await app.request('/api/borrowers', { headers: { cookie } })
+    expect(await list.json()).toMatchObject({
+      borrowers: [{ name: 'Carlos Pérez García', phone: '311 987 6543' }],
+    })
+  })
+
+  it('permite dejar el teléfono vacío al editar un prestatario', async () => {
+    expect((await signUp(app, 'prestamista')).status).toBe(200)
+    const cookie = await signInCookie(app, 'prestamista')
+
+    const created = await request(
+      app,
+      '/api/borrowers',
+      { name: 'Ana López', phone: '300 123 4567' },
+      cookie,
+    )
+    const { borrower } = (await created.json()) as { borrower: { id: number } }
+
+    const updated = await send(
+      app,
+      'PATCH',
+      `/api/borrowers/${borrower.id}`,
+      { name: 'Ana López', phone: null },
+      cookie,
+    )
+
+    expect(updated.status).toBe(200)
+    expect((await updated.json()).borrower.phone).toBeNull()
+  })
+
+  it('rechaza editar un prestatario con datos inválidos o ajeno', async () => {
+    expect((await signUp(app, 'prestamista')).status).toBe(200)
+    const cookie = await signInCookie(app, 'prestamista')
+
+    const created = await request(app, '/api/borrowers', { name: 'Ana López' }, cookie)
+    const { borrower } = (await created.json()) as { borrower: { id: number } }
+
+    const invalid = await send(
+      app,
+      'PATCH',
+      `/api/borrowers/${borrower.id}`,
+      { name: '   ', phone: '123' },
+      cookie,
+    )
+    expect(invalid.status).toBe(400)
+
+    await sequelize.query(
+      `INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt", username)
+       VALUES ($id, 'Otro', 'otro@cuotia.local', false, now(), now(), 'otro_usuario')`,
+      { bind: { id: 'otro-usuario' } },
+    )
+    const [foreign] = await sequelize.query<{ id: number }>(
+      `INSERT INTO borrowers (user_id, name) VALUES ($userId, 'Ajeno') RETURNING id`,
+      { type: QueryTypes.SELECT, bind: { userId: 'otro-usuario' } },
+    )
+
+    const foreignUpdate = await send(
+      app,
+      'PATCH',
+      `/api/borrowers/${foreign?.id}`,
+      { name: 'Modificado' },
+      cookie,
+    )
+    expect(foreignUpdate.status).toBe(404)
   })
 
   it('exige sesión para listar y ver el perfil', async () => {

@@ -98,9 +98,15 @@ export type LoanInput = {
 }
 
 export type AddLoanInput = LoanInput
+export type UpdateLoanInput = LoanInput
 
 export type CreateBorrowerInput = {
   name: string
   phone?: string
   loan: LoanInput
+}
+
+export type UpdateBorrowerInput = {
+  name: string
+  phone: string | null
 }

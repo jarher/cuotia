@@ -8,9 +8,13 @@ import { dashboardQueryKey } from '../dashboard/hooks'
 import {
   addLoan,
   createBorrower,
+  deleteLoan,
   fetchBorrower,
   fetchBorrowers,
   registerPayment,
+  updateBorrower,
+  updateLoan,
+  voidPayment,
 } from './api'
 
 export const borrowersQueryKey = ['borrowers'] as const
@@ -50,12 +54,46 @@ export function useCreateBorrower() {
   })
 }
 
+export function useUpdateBorrower() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      borrowerId,
+      input,
+    }: {
+      borrowerId: number
+      input: Parameters<typeof updateBorrower>[1]
+    }) => updateBorrower(borrowerId, input),
+    onSuccess: () => invalidatePortfolio(queryClient),
+  })
+}
+
 export function useAddLoan() {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: ({ borrowerId, input }: { borrowerId: number; input: Parameters<typeof addLoan>[1] }) =>
       addLoan(borrowerId, input),
+    onSuccess: () => invalidatePortfolio(queryClient),
+  })
+}
+
+export function useUpdateLoan() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ loanId, input }: { loanId: number; input: Parameters<typeof updateLoan>[1] }) =>
+      updateLoan(loanId, input),
+    onSuccess: () => invalidatePortfolio(queryClient),
+  })
+}
+
+export function useDeleteLoan() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (loanId: number) => deleteLoan(loanId),
     onSuccess: () => invalidatePortfolio(queryClient),
   })
 }
@@ -71,6 +109,21 @@ export function useRegisterPayment() {
       loanId: number
       input: Parameters<typeof registerPayment>[1]
     }) => registerPayment(loanId, input),
+    onSuccess: () => invalidatePortfolio(queryClient),
+  })
+}
+
+export function useVoidPayment() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      loanId,
+      paymentId,
+    }: {
+      loanId: number
+      paymentId: number
+    }) => voidPayment(loanId, paymentId),
     onSuccess: () => invalidatePortfolio(queryClient),
   })
 }

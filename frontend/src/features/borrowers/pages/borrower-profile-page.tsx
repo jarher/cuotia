@@ -3,8 +3,11 @@ import {
   ArrowLeft,
   CalendarDays,
   Check,
+  Pencil,
   Percent,
   RefreshCw,
+  Trash2,
+  Undo2,
   Wallet,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -14,12 +17,15 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { BorrowerStatusChip } from '@/features/borrowers/components/borrower-status-chip'
+import { ConfirmDialog } from '@/features/borrowers/components/confirm-dialog'
+import { EditBorrowerFormDialog } from '@/features/borrowers/components/edit-borrower-form-dialog'
 import { LoanStatusChip } from '@/features/borrowers/components/loan-status-chip'
 import { PaymentFormDialog } from '@/features/borrowers/components/payment-form-dialog'
+import { LoanFormDialog } from '@/features/dashboard/components/loan-form-dialog'
 import { isNotFoundError } from '@/features/borrowers/errors'
 import { formatAmount, formatDateOnly, formatRate, initials } from '@/features/borrowers/format'
-import { useBorrower } from '@/features/borrowers/hooks'
-import type { LoanSummary } from '@/features/borrowers/types'
+import { useBorrower, useDeleteLoan, useVoidPayment } from '@/features/borrowers/hooks'
+import type { LoanSummary, PaymentSummary } from '@/features/borrowers/types'
 
 function ProfileLoading() {
   return (
@@ -73,12 +79,42 @@ export function BorrowerProfilePage() {
   const { id } = useParams()
   const borrowerId = Number(id)
   const { data: borrower, isPending, isError, error, refetch, isFetching } = useBorrower(borrowerId)
+  const { mutateAsync: deleteLoan } = useDeleteLoan()
+  const { mutateAsync: voidPayment } = useVoidPayment()
   const [paymentLoan, setPaymentLoan] = useState<LoanSummary | null>(null)
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
+  const [editBorrowerOpen, setEditBorrowerOpen] = useState(false)
+  const [editingLoan, setEditingLoan] = useState<LoanSummary | null>(null)
+  const [deletingLoan, setDeletingLoan] = useState<LoanSummary | null>(null)
+  const [voidingPayment, setVoidingPayment] = useState<{
+    loanId: number
+    payment: PaymentSummary
+  } | null>(null)
 
   const openPaymentDialog = (loan: LoanSummary) => {
     setPaymentLoan(loan)
     setPaymentDialogOpen(true)
+  }
+
+  const handleDeleteLoan = async () => {
+    if (!deletingLoan) {
+      return
+    }
+
+    await deleteLoan(deletingLoan.id)
+    setDeletingLoan(null)
+  }
+
+  const handleVoidPayment = async () => {
+    if (!voidingPayment) {
+      return
+    }
+
+    await voidPayment({
+      loanId: voidingPayment.loanId,
+      paymentId: voidingPayment.payment.id,
+    })
+    setVoidingPayment(null)
   }
 
   if (!Number.isInteger(borrowerId) || borrowerId <= 0) {
@@ -132,7 +168,18 @@ export function BorrowerProfilePage() {
                     </p>
                   </div>
                 </div>
-                <BorrowerStatusChip status={borrower.status} />
+                <div className="flex shrink-0 items-center gap-2">
+                  <BorrowerStatusChip status={borrower.status} />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setEditBorrowerOpen(true)}
+                  >
+                    <Pencil />
+                    Editar
+                  </Button>
+                </div>
               </div>
             </Card>
 
@@ -272,6 +319,30 @@ export function BorrowerProfilePage() {
                                 Registrar pago
                               </Button>
                             )}
+                          {loan.payments.length === 0 && (
+                            <>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setEditingLoan(loan)}
+                              >
+                                <Pencil />
+                                Editar
+                              </Button>
+                              {loan.status === 'active' && (
+                                <Button
+                                  type="button"
+                                  variant="destructive"
+                                  size="sm"
+                                  onClick={() => setDeletingLoan(loan)}
+                                >
+                                  <Trash2 />
+                                  Eliminar
+                                </Button>
+                              )}
+                            </>
+                          )}
                         </div>
                       </div>
 
@@ -374,9 +445,22 @@ export function BorrowerProfilePage() {
                                   {formatDateOnly(payment.paidOn)} ·{' '}
                                   {payment.type === 'interest' ? 'Interés' : 'Capital'}
                                 </span>
-                                <span className="font-medium tabular-nums">
-                                  {formatAmount(payment.amount)}
-                                </span>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium tabular-nums">
+                                    {formatAmount(payment.amount)}
+                                  </span>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="xs"
+                                    onClick={() =>
+                                      setVoidingPayment({ loanId: loan.id, payment })
+                                    }
+                                  >
+                                    <Undo2 />
+                                    Anular
+                                  </Button>
+                                </div>
                               </li>
                             ))}
                           </ul>
@@ -395,6 +479,53 @@ export function BorrowerProfilePage() {
         loan={paymentLoan}
         open={paymentDialogOpen}
         onOpenChange={setPaymentDialogOpen}
+      />
+      <EditBorrowerFormDialog
+        borrower={borrower ?? null}
+        open={editBorrowerOpen}
+        onOpenChange={setEditBorrowerOpen}
+      />
+      <LoanFormDialog
+        borrower={borrower ?? null}
+        loan={editingLoan}
+        open={Boolean(editingLoan)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditingLoan(null)
+          }
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(deletingLoan)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeletingLoan(null)
+          }
+        }}
+        title="Eliminar préstamo"
+        description="Se quitará del perfil y del panel. Esta acción no se puede deshacer."
+        confirmLabel="Eliminar préstamo"
+        pendingLabel="Eliminando…"
+        onConfirm={handleDeleteLoan}
+      />
+      <ConfirmDialog
+        open={Boolean(voidingPayment)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setVoidingPayment(null)
+          }
+        }}
+        title="Anular pago"
+        description={
+          voidingPayment
+            ? `Se anulará el pago de ${formatAmount(voidingPayment.payment.amount)} del ${formatDateOnly(
+                voidingPayment.payment.paidOn,
+              )}. Se recalcularán saldo, intereses y estado.`
+            : ''
+        }
+        confirmLabel="Anular pago"
+        pendingLabel="Anulando…"
+        onConfirm={handleVoidPayment}
       />
     </div>
   )

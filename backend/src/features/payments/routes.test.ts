@@ -30,6 +30,24 @@ async function request(app: Hono, path: string, body: unknown, cookie?: string) 
   })
 }
 
+async function send(
+  app: Hono,
+  method: 'PATCH' | 'DELETE',
+  path: string,
+  body: unknown,
+  cookie?: string,
+) {
+  return app.request(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      'x-time-zone': 'UTC',
+      ...(cookie ? { cookie } : {}),
+    },
+    body: method === 'DELETE' ? undefined : JSON.stringify(body),
+  })
+}
+
 async function createLoan(principal: string, cookie: string): Promise<{ borrowerId: number; loanId: number }> {
   const created = await request(
     app,
@@ -487,6 +505,280 @@ describe('pagos de capital', () => {
         'interest',
         'capital',
       ])
+    })
+  })
+
+  describe('corrección de errores de digitación', () => {
+    it('edita un préstamo sin pagos y recalcula el perfil', async () => {
+      const cookie = await signInFreshUser()
+      const { borrowerId, loanId } = await createLoan('500.00', cookie)
+      const loanDate = dateMonthsAgo(1)
+      const dueDate = todayDateOnly('UTC')
+
+      const response = await send(
+        app,
+        'PATCH',
+        `/api/loans/${loanId}`,
+        {
+          scheme: 'simple',
+          interestRate: '5.00',
+          principal: '1000.00',
+          loanDate,
+          dueDate,
+        },
+        cookie,
+      )
+
+      expect(response.status).toBe(200)
+      expect((await response.json()).loan).toMatchObject({
+        id: loanId,
+        scheme: 'simple',
+        interestRate: '5.00',
+        principal: '1000.00',
+        dueDate,
+      })
+
+      const profile = await profileOf(borrowerId, cookie)
+      expect(profile).toMatchObject({
+        activeCapital: '1000.00',
+        interestOwed: '50.00',
+      })
+      expect(profile.loans[0]).toMatchObject({
+        principal: '1000.00',
+        balance: '1000.00',
+        interestRate: '5.00',
+      })
+
+      const list = await app.request('/api/borrowers', {
+        headers: { cookie, 'x-time-zone': 'UTC' },
+      })
+      expect(await list.json()).toMatchObject({
+        borrowers: [{ activeCapital: '1000.00', interestOwed: '50.00' }],
+      })
+    })
+
+    it('rechaza editar o eliminar un préstamo que ya tiene pagos', async () => {
+      const cookie = await signInFreshUser()
+      const { borrowerId, loanId } = await createLoan('500.00', cookie)
+      expect((await pay(loanId, '100.00', '2026-11-26', cookie)).status).toBe(201)
+
+      const update = await send(
+        app,
+        'PATCH',
+        `/api/loans/${loanId}`,
+        { principal: '600.00', loanDate: '2026-11-20' },
+        cookie,
+      )
+      const remove = await send(app, 'DELETE', `/api/loans/${loanId}`, undefined, cookie)
+
+      expect(update.status).toBe(400)
+      expect(remove.status).toBe(400)
+      expect((await profileOf(borrowerId, cookie)).loans[0]).toMatchObject({
+        principal: '500.00',
+        balance: '400.00',
+      })
+    })
+
+    it('elimina un préstamo sin pagos y lo quita del perfil y del panel', async () => {
+      const cookie = await signInFreshUser()
+      const { borrowerId } = await createLoan('500.00', cookie)
+      const added = await request(
+        app,
+        `/api/borrowers/${borrowerId}/loans`,
+        { principal: '250.00', loanDate: '2026-11-21' },
+        cookie,
+      )
+      expect(added.status).toBe(201)
+
+      const before = await profileOf(borrowerId, cookie)
+      const toDelete = before.loans.find(
+        (loan: { principal: string }) => loan.principal === '500.00',
+      ) as { id: number }
+
+      const response = await send(app, 'DELETE', `/api/loans/${toDelete.id}`, undefined, cookie)
+      expect(response.status).toBe(200)
+
+      const profile = await profileOf(borrowerId, cookie)
+      expect(profile).toMatchObject({ activeCapital: '250.00', activeLoans: 1 })
+      expect(profile.loans).toHaveLength(1)
+      expect(profile.loans[0]).toMatchObject({ principal: '250.00' })
+
+      const list = await app.request('/api/borrowers', { headers: { cookie } })
+      expect(await list.json()).toMatchObject({
+        borrowers: [{ activeCapital: '250.00', activeLoans: 1 }],
+      })
+    })
+
+    it('no elimina un préstamo pagado aunque no tenga pagos registrados', async () => {
+      const cookie = await signInFreshUser()
+      const { borrowerId } = await createLoan('500.00', cookie)
+      await sequelize.query(
+        `INSERT INTO loans (borrower_id, scheme, principal, loan_date, status, paid_at)
+         VALUES ($borrowerId, 'none', '300.00', '2026-11-01', 'paid', '2026-11-10')`,
+        { bind: { borrowerId } },
+      )
+
+      const profile = await profileOf(borrowerId, cookie)
+      const paidLoan = profile.loans.find(
+        (loan: { status: string }) => loan.status === 'paid',
+      ) as { id: number }
+
+      const response = await send(app, 'DELETE', `/api/loans/${paidLoan.id}`, undefined, cookie)
+
+      expect(response.status).toBe(400)
+      expect((await response.json()).message).toBe('No se puede eliminar un préstamo pagado')
+      expect((await profileOf(borrowerId, cookie)).loans).toHaveLength(2)
+    })
+
+    it('anula un abono de capital y recalcula saldo, historial y panel', async () => {
+      const cookie = await signInFreshUser()
+      const { borrowerId, loanId } = await createLoan('1000.00', cookie)
+      const paymentResponse = await pay(loanId, '400.00', '2026-11-26', cookie)
+      const { payment } = (await paymentResponse.json()) as { payment: { id: number } }
+
+      const response = await send(
+        app,
+        'DELETE',
+        `/api/loans/${loanId}/payments/${payment.id}`,
+        undefined,
+        cookie,
+      )
+
+      expect(response.status).toBe(200)
+      expect((await response.json()).loan).toMatchObject({
+        id: loanId,
+        balance: '1000.00',
+        status: 'active',
+        paidAt: null,
+      })
+
+      const profile = await profileOf(borrowerId, cookie)
+      expect(profile).toMatchObject({ activeCapital: '1000.00' })
+      expect(profile.loans[0]).toMatchObject({ balance: '1000.00', payments: [] })
+
+      const list = await app.request('/api/borrowers', { headers: { cookie } })
+      expect(await list.json()).toMatchObject({ borrowers: [{ activeCapital: '1000.00' }] })
+    })
+
+    it('reactiva un préstamo pagado al anular el pago que lo cerró', async () => {
+      const cookie = await signInFreshUser()
+      const { borrowerId, loanId } = await createLoan('500.00', cookie)
+      const paymentResponse = await pay(loanId, '500.00', '2026-11-26', cookie)
+      const { payment } = (await paymentResponse.json()) as { payment: { id: number } }
+
+      const response = await send(
+        app,
+        'DELETE',
+        `/api/loans/${loanId}/payments/${payment.id}`,
+        undefined,
+        cookie,
+      )
+
+      expect(response.status).toBe(200)
+      expect((await response.json()).loan).toMatchObject({
+        balance: '500.00',
+        interestOwed: '0.00',
+        status: 'active',
+        paidAt: null,
+      })
+
+      const profile = await profileOf(borrowerId, cookie)
+      expect(profile).toMatchObject({ activeCapital: '500.00', activeLoans: 1 })
+      expect(profile.loans[0]).toMatchObject({
+        status: 'active',
+        paidAt: null,
+        balance: '500.00',
+        payments: [],
+      })
+    })
+
+    it('anula un pago de interés y restaura las cuotas pendientes', async () => {
+      const cookie = await signInFreshUser()
+      const { borrowerId, loanId } = await createInterestLoan(cookie, dateMonthsAgo(1))
+      const response = await payWithType(
+        loanId,
+        'interest',
+        '20.00',
+        todayDateOnly('UTC'),
+        cookie,
+      )
+      const { payment } = (await response.json()) as { payment: { id: number } }
+
+      const voided = await send(
+        app,
+        'DELETE',
+        `/api/loans/${loanId}/payments/${payment.id}`,
+        undefined,
+        cookie,
+      )
+
+      expect(voided.status).toBe(200)
+      expect((await voided.json()).loan).toMatchObject({
+        balance: '1000.00',
+        interestOwed: '50.00',
+        status: 'active',
+      })
+
+      const profile = await profileOf(borrowerId, cookie)
+      expect(profile).toMatchObject({ interestOwed: '50.00', interestPaid: '0.00' })
+      expect(profile.loans[0].installments[0]).toMatchObject({
+        paid: false,
+        paidAmount: '0.00',
+      })
+    })
+
+    it('rechaza anular pagos inexistentes o de préstamos ajenos', async () => {
+      const cookie = await signInFreshUser()
+      const { borrowerId, loanId } = await createLoan('500.00', cookie)
+      const paymentResponse = await pay(loanId, '100.00', '2026-11-26', cookie)
+      const { payment } = (await paymentResponse.json()) as { payment: { id: number } }
+
+      const missing = await send(
+        app,
+        'DELETE',
+        `/api/loans/${loanId}/payments/999999`,
+        undefined,
+        cookie,
+      )
+      expect(missing.status).toBe(404)
+
+      await sequelize.query(
+        `INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt", username)
+         VALUES ($id, 'Otro', 'otro@cuotia.local', false, now(), now(), 'otro_usuario')`,
+        { bind: { id: 'otro-usuario' } },
+      )
+      await sequelize.query('UPDATE borrowers SET user_id = $userId WHERE id = $borrowerId', {
+        bind: { userId: 'otro-usuario', borrowerId },
+      })
+
+      const foreign = await send(
+        app,
+        'DELETE',
+        `/api/loans/${loanId}/payments/${payment.id}`,
+        undefined,
+        cookie,
+      )
+      expect(foreign.status).toBe(404)
+    })
+
+    it('rechaza ids inválidos y exige sesión para editar, eliminar y anular', async () => {
+      const cookie = await signInFreshUser()
+      const { loanId } = await createLoan('500.00', cookie)
+
+      expect(
+        (await send(app, 'PATCH', '/api/loans/abc', { principal: '100.00' }, cookie)).status,
+      ).toBe(400)
+      expect((await send(app, 'DELETE', '/api/loans/0', undefined, cookie)).status).toBe(400)
+      expect(
+        (
+          await send(app, 'DELETE', `/api/loans/${loanId}/payments/abc`, undefined, cookie)
+        ).status,
+      ).toBe(400)
+      expect((await send(app, 'PATCH', `/api/loans/${loanId}`, {}, undefined)).status).toBe(401)
+      expect((await send(app, 'DELETE', `/api/loans/${loanId}`, undefined)).status).toBe(401)
+      expect(
+        (await send(app, 'DELETE', `/api/loans/${loanId}/payments/1`, undefined)).status,
+      ).toBe(401)
     })
   })
 })

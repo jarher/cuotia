@@ -19,14 +19,21 @@ const dueDateSchema = z
   .refine(isDateOnly, 'La fecha de pago no es válida')
   .optional()
 
-const phoneSchema = z
+const phoneValueSchema = z
   .string()
   .regex(/^[+\d\s-]+$/, 'El teléfono solo puede tener dígitos, espacios, + y guiones')
   .refine((value) => {
     const digits = value.replace(/\D/g, '')
     return digits.length >= 7 && digits.length <= 15
   }, 'El teléfono debe tener entre 7 y 15 dígitos')
-  .optional()
+
+const phoneSchema = phoneValueSchema.optional()
+
+const nameSchema = z
+  .string()
+  .trim()
+  .min(1, 'El nombre es obligatorio')
+  .max(100, 'El nombre no puede superar los 100 caracteres')
 
 const loanSchema = z
   .object({
@@ -65,13 +72,16 @@ const loanSchema = z
 
 export const createBorrowerSchema = z
   .object({
-    name: z
-      .string()
-      .trim()
-      .min(1, 'El nombre es obligatorio')
-      .max(100, 'El nombre no puede superar los 100 caracteres'),
+    name: nameSchema,
     phone: phoneSchema,
     loan: loanSchema.optional(),
+  })
+  .strict()
+
+export const updateBorrowerSchema = z
+  .object({
+    name: nameSchema,
+    phone: phoneValueSchema.nullable().optional(),
   })
   .strict()
 
@@ -82,4 +92,5 @@ export const borrowerIdParamSchema = z.object({
 })
 
 export type CreateBorrowerBody = z.infer<typeof createBorrowerSchema>
+export type UpdateBorrowerBody = z.infer<typeof updateBorrowerSchema>
 export type AddLoanBody = z.infer<typeof addLoanSchema>

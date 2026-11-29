@@ -18,7 +18,12 @@ import {
 import { defineLoan } from '../loans/model.js'
 import { definePayment, type PaymentInstance } from '../payments/model.js'
 import { defineBorrower } from './model.js'
-import { addLoanSchema, borrowerIdParamSchema, createBorrowerSchema } from './schemas.js'
+import {
+  addLoanSchema,
+  borrowerIdParamSchema,
+  createBorrowerSchema,
+  updateBorrowerSchema,
+} from './schemas.js'
 
 type PaymentsByLoan = Map<number, PaymentInstance[]>
 
@@ -311,6 +316,31 @@ export function createBorrowerRoutes(sequelize: Sequelize) {
         },
         201,
       )
+    },
+  )
+
+  routes.patch(
+    '/:id',
+    zValidator('param', borrowerIdParamSchema),
+    zValidator('json', updateBorrowerSchema),
+    async (c) => {
+      const { id } = c.req.valid('param')
+      const { name, phone } = c.req.valid('json')
+      const userId = c.get('userId')
+      const today = todayDateOnly(c.get('timeZone'))
+
+      const borrower = await Borrower.findOne({ where: { id, userId } })
+
+      if (!borrower) {
+        return c.json({ message: 'No se encontró el prestatario' }, 404)
+      }
+
+      await borrower.update({
+        name,
+        ...(phone === undefined ? {} : { phone }),
+      })
+
+      return c.json({ borrower: await summaryFor(borrower, today) })
     },
   )
 
