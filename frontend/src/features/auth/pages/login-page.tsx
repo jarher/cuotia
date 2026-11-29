@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { authClient } from '@/lib/auth-client'
+import { primeAudio } from '@/features/notifications/audio'
 import { AuthLayout, AuthLink } from '../components/auth-layout'
 import { PasswordField } from '../components/password-field'
 import { authErrorMessage } from '../errors'
@@ -30,6 +31,7 @@ export function LoginPage() {
   }
 
   const onSubmit = handleSubmit(async (values) => {
+    primeAudio()
     const { error } = await authClient.signIn.username(values)
 
     if (error) {

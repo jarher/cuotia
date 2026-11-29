@@ -9,7 +9,7 @@
  9. Como prestamista, quiero que, al abonar capital en un préstamo con interés, las cuotas siguientes se calculen sobre el nuevo saldo, para cobrar solo lo que corresponde. Requiere: #4, #6. Estado(completado)
 10. Como prestamista, quiero ver en mora los préstamos con cuotas de interés vencidas sin pagar, con lo adeudado de capital e intereses, para saber a quién cobrarle. Requiere: #6, #8. Estado(completado)
 11. Como prestamista, quiero un panel con el capital prestado, el interés total ganado, los préstamos activos y los que están en mora, para ver el estado de mi cartera. Requiere: #8. Estado(completado)
-12. Como prestamista, quiero ver los cobros de hoy y las moras con aviso visual y sonoro, y poder silenciarlo, para no olvidar cobrar sin revisar cada préstamo. Requiere: #5, #10. Estado(pendiente)
+12. Como prestamista, quiero ver los cobros de hoy y las moras con aviso visual y sonoro, y poder silenciarlo, para no olvidar cobrar sin revisar cada préstamo. Requiere: #5, #10. Estado(completado)
 13. Como prestamista, quiero corregir errores de digitación (editar prestatarios y préstamos sin pagos, eliminar préstamos sin pagos y anular pagos), para mantener mis datos correctos. Requiere: #4. Estado(pendiente)
 14. Como prestamista, quiero cambiar mi usuario y mi contraseña, para mantener mi acceso seguro. Requiere: #1. Estado(pendiente)
 15. Como prestamista, quiero dar de baja como moroso a un prestatario que reincide en la mora, para separarlo de los demás sin perder su historial. Requiere: #10 — bloqueada (falta definir qué cuenta como «ocasión» de mora). Estado(pendiente)

@@ -1,6 +1,8 @@
 import { useNavigate } from 'react-router'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
+import { NotificationCenter } from '@/features/notifications/notification-center'
+import { useNotificationStore } from '@/features/notifications/notification-store'
 import { authClient } from '@/lib/auth-client'
 import logo from '@/assets/logo.png'
 
@@ -15,6 +17,7 @@ export function AppHeader({ section = 'Panel' }: Props) {
 
   const signOut = async () => {
     await authClient.signOut()
+    useNotificationStore.getState().resetSession()
     navigate('/ingreso', { replace: true })
   }
 
@@ -38,6 +41,7 @@ export function AppHeader({ section = 'Panel' }: Props) {
 
         <div className="flex items-center gap-2 sm:gap-3">
           <ThemeToggle />
+          <NotificationCenter />
           <span className="hidden max-w-36 truncate text-sm text-muted-foreground md:inline">
             {userName}
           </span>
