@@ -7,13 +7,13 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select } from '@/components/ui/select'
 import { apiErrorMessage } from '@/features/borrowers/errors'
 import { useCreateBorrower } from '@/features/borrowers/hooks'
 import {
   borrowerFormSchema,
   type BorrowerFormValues,
 } from '@/features/borrowers/schemas'
+import { LoanOptions } from './loan-options'
 
 const EMPTY_FORM: BorrowerFormValues = {
   name: '',
@@ -40,6 +40,7 @@ export function BorrowerFormDialog({ open, onOpenChange }: Props) {
     handleSubmit,
     reset,
     setError,
+    setValue,
     control,
     formState: { errors, isSubmitting },
   } = useForm<BorrowerFormValues>({
@@ -134,17 +135,12 @@ export function BorrowerFormDialog({ open, onOpenChange }: Props) {
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="borrower-scheme">Esquema</Label>
-              <Select
-                id="borrower-scheme"
-                aria-invalid={Boolean(errors.scheme)}
-                {...register('scheme')}
-              >
-                <option value="none">Sin interés</option>
-                <option value="simple">Interés simple mensual</option>
-              </Select>
-            </div>
+            <LoanOptions
+              idPrefix="borrower"
+              value={scheme}
+              onValueChange={(value) => setValue('scheme', value)}
+              invalid={Boolean(errors.scheme)}
+            />
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">

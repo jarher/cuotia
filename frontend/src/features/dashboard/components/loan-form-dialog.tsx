@@ -2,16 +2,16 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useEffect } from 'react'
-import { Controller, useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { SelectMenu } from '@/components/ui/select-menu'
 import { apiErrorMessage } from '@/features/borrowers/errors'
 import { useAddLoan } from '@/features/borrowers/hooks'
 import { loanFormSchema, type LoanFormValues } from '@/features/borrowers/schemas'
 import type { BorrowerSummary } from '@/features/borrowers/types'
+import { LoanOptions } from './loan-options'
 
 const EMPTY_FORM: LoanFormValues = {
   scheme: 'none',
@@ -38,6 +38,7 @@ export function LoanFormDialog({ borrower, open, onOpenChange }: Props) {
     handleSubmit,
     reset,
     setError,
+    setValue,
     control,
     formState: { errors, isSubmitting },
   } = useForm<LoanFormValues>({
@@ -106,25 +107,12 @@ export function LoanFormDialog({ borrower, open, onOpenChange }: Props) {
           </div>
 
           <form onSubmit={onSubmit} noValidate className="mt-6 space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="loan-scheme">Esquema</Label>
-              <Controller
-                control={control}
-                name="scheme"
-                render={({ field }) => (
-                  <SelectMenu
-                    id="loan-scheme"
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    invalid={Boolean(errors.scheme)}
-                    options={[
-                      { value: 'none', label: 'Sin interés' },
-                      { value: 'simple', label: 'Interés simple mensual' },
-                    ]}
-                  />
-                )}
-              />
-            </div>
+            <LoanOptions
+              idPrefix="loan"
+              value={scheme}
+              onValueChange={(value) => setValue('scheme', value)}
+              invalid={Boolean(errors.scheme)}
+            />
 
             <div className="space-y-1.5">
               <Label htmlFor="loan-principal">Capital</Label>

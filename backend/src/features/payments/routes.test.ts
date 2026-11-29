@@ -1,4 +1,4 @@
-import { addMonths, format, parseISO, subMonths } from 'date-fns'
+import { addDays, addMonths, format, parseISO, subMonths } from 'date-fns'
 import type { Hono } from 'hono'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { migrateDomain } from '../../migrations/index.js'
@@ -80,6 +80,14 @@ function dateMonthsAgo(months: number): string {
 
 function oneMonthAfter(date: string): string {
   return format(addMonths(parseISO(date), 1), 'yyyy-MM-dd')
+}
+
+function monthsAfter(date: string, months: number): string {
+  return format(addMonths(parseISO(date), months), 'yyyy-MM-dd')
+}
+
+function daysAfter(date: string, days: number): string {
+  return format(addDays(parseISO(date), days), 'yyyy-MM-dd')
 }
 
 async function createInterestLoan(cookie: string, loanDate: string) {
@@ -275,6 +283,75 @@ describe('pagos de capital', () => {
     })
 
     expect(response.status).toBe(401)
+  })
+
+  describe('abono de capital en préstamos con interés', () => {
+    it('recalcula las cuotas siguientes sobre el nuevo saldo', async () => {
+      const cookie = await signInFreshUser()
+      const loanDate = dateMonthsAgo(3)
+      const paidOn = daysAfter(oneMonthAfter(loanDate), 5)
+      const { borrowerId, loanId } = await createInterestLoan(cookie, loanDate)
+
+      const response = await payWithType(loanId, 'capital', '400.00', paidOn, cookie)
+
+      expect(response.status).toBe(201)
+      expect((await response.json()).loan).toMatchObject({
+        balance: '600.00',
+        interestOwed: '130.00',
+        status: 'active',
+      })
+
+      const profile = await profileOf(borrowerId, cookie)
+      expect(profile).toMatchObject({ activeCapital: '600.00', interestOwed: '130.00' })
+      expect(profile.loans[0].installments.slice(0, 3)).toMatchObject([
+        { number: 1, dueDate: oneMonthAfter(loanDate), amount: '50.00' },
+        { number: 2, dueDate: monthsAfter(loanDate, 2), amount: '50.00' },
+        { number: 3, dueDate: monthsAfter(loanDate, 3), amount: '30.00' },
+      ])
+      expect(profile.loans[0].nextInstallment).toMatchObject({
+        dueDate: monthsAfter(loanDate, 3),
+        amount: '30.00',
+      })
+
+      const list = await app.request('/api/borrowers', {
+        headers: { cookie, 'x-time-zone': 'UTC' },
+      })
+      expect(await list.json()).toMatchObject({
+        borrowers: [{ activeCapital: '600.00', interestOwed: '130.00' }],
+      })
+    })
+
+    it('cobra el período en curso al saldar el capital y no genera más cuotas', async () => {
+      const cookie = await signInFreshUser()
+      const loanDate = dateMonthsAgo(1)
+      const paidOn = daysAfter(loanDate, 5)
+      const { borrowerId, loanId } = await createInterestLoan(cookie, loanDate)
+
+      const capital = await payWithType(loanId, 'capital', '1000.00', paidOn, cookie)
+
+      expect(capital.status).toBe(201)
+      expect((await capital.json()).loan).toMatchObject({
+        balance: '0.00',
+        interestOwed: '50.00',
+        status: 'active',
+        paidAt: null,
+      })
+
+      const profile = await profileOf(borrowerId, cookie)
+      expect(profile.loans[0].installments).toEqual([
+        expect.objectContaining({ number: 1, dueDate: paidOn, amount: '50.00' }),
+      ])
+      expect(profile.loans[0].nextInstallment).toBeNull()
+
+      const interest = await payWithType(loanId, 'interest', '50.00', paidOn, cookie)
+      expect(interest.status).toBe(201)
+      expect((await interest.json()).loan).toMatchObject({
+        balance: '0.00',
+        interestOwed: '0.00',
+        status: 'paid',
+        paidAt: paidOn,
+      })
+    })
   })
 
   describe('pagos de interés', () => {

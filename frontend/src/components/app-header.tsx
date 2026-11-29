@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth-client'
+import logo from '@/assets/logo.png'
 
 type Props = {
   section?: string
@@ -21,9 +22,14 @@ export function AppHeader({ section = 'Panel' }: Props) {
     <header className="sticky top-0 z-40 border-b border-border bg-card/85 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary font-heading text-sm font-bold text-primary-foreground">
+          {/* <div className="flex size-8 items-center justify-center rounded-lg bg-primary font-heading text-sm font-bold text-primary-foreground">
             C
-          </div>
+          </div> */}
+          <img
+            src={logo}
+            alt="Cuotia"
+            className="size-11 rounded-full object-contain"
+          />
           <div className="flex items-baseline gap-2">
             <span className="font-heading text-lg font-semibold tracking-tight">Cuotia</span>
             <span className="hidden text-sm text-muted-foreground sm:inline">· {section}</span>

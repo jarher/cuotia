@@ -6,7 +6,7 @@
  6. Como prestamista, quiero crear préstamos con interés simple mensual y ver sus cuotas, la próxima cuota y el interés adeudado, para saber cuánto cobrar cada mes. Requiere: #3. Estado(completado)
  7. Como prestamista, quiero que un préstamo con interés y fecha pactada me muestre el cobro de capital más intereses en esa fecha, para cerrar el préstamo a tiempo. Requiere: #6. Estado(completado)
  8. Como prestamista, quiero registrar pagos de interés y que el préstamo pase a pagado cuando no quede capital ni interés adeudado, para llevar el control de lo ya cobrado. Requiere: #4, #6. Estado(completado)
- 9. Como prestamista, quiero que, al abonar capital en un préstamo con interés, las cuotas siguientes se calculen sobre el nuevo saldo, para cobrar solo lo que corresponde. Requiere: #4, #6. Estado(pendiente)
+ 9. Como prestamista, quiero que, al abonar capital en un préstamo con interés, las cuotas siguientes se calculen sobre el nuevo saldo, para cobrar solo lo que corresponde. Requiere: #4, #6. Estado(completado)
 10. Como prestamista, quiero ver en mora los préstamos con cuotas de interés vencidas sin pagar, con lo adeudado de capital e intereses, para saber a quién cobrarle. Requiere: #6, #8. Estado(pendiente)
 11. Como prestamista, quiero un panel con el capital prestado, el interés total ganado, los préstamos activos y los que están en mora, para ver el estado de mi cartera. Requiere: #8. Estado(pendiente)
 12. Como prestamista, quiero ver los cobros de hoy y las moras con aviso visual y sonoro, y poder silenciarlo, para no olvidar cobrar sin revisar cada préstamo. Requiere: #5, #10. Estado(pendiente)
