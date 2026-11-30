@@ -49,7 +49,7 @@ function ProfileError({ onRetry, isFetching }: { onRetry: () => void; isFetching
       <Button
         type="button"
         variant="outline"
-        className="mt-4"
+        className="mt-4 w-full min-[321px]:w-auto cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
         onClick={onRetry}
         disabled={isFetching}
       >
@@ -65,7 +65,7 @@ function NotFound() {
     <Card className="text-center">
       <h2 className="font-heading text-lg font-semibold">No encontramos este prestatario</h2>
       <p className="text-subtitle mt-1">Puede que ya no exista o que no te pertenezca.</p>
-      <Button asChild variant="outline" className="mt-5">
+      <Button asChild variant="outline" className="mt-5 w-full min-[321px]:w-auto cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]">
         <Link to="/">
           <ArrowLeft />
           Volver al panel
@@ -133,7 +133,7 @@ export function BorrowerProfilePage() {
       <AppHeader section="Prestatario" />
 
       <main className="mx-auto max-w-4xl px-4 pt-8 pb-16 sm:px-6 sm:pt-12">
-        <Button asChild variant="ghost" size="sm" className="mb-6">
+        <Button asChild variant="ghost" size="sm" className="mb-6 w-full min-[321px]:w-auto cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] justify-start min-[321px]:justify-center">
           <Link to="/">
             <ArrowLeft />
             Volver al panel
@@ -150,72 +150,75 @@ export function BorrowerProfilePage() {
           )
         ) : (
           <div className="space-y-6">
-            <Card>
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex min-w-0 items-center gap-4">
+            <Card className="p-5 sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-center gap-3.5">
                   <div
-                    className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary"
+                    className="flex size-12 sm:size-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-base sm:text-lg font-semibold text-primary ring-1 ring-primary/20"
                     aria-hidden="true"
                   >
                     {initials(borrower.name)}
                   </div>
                   <div className="min-w-0">
-                    <h1 className="font-heading truncate text-2xl font-semibold tracking-tight">
+                    <h1 className="font-heading truncate text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
                       {borrower.name}
                     </h1>
-                    <p className="mt-0.5 text-sm text-muted-foreground">
+                    <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground">
                       {borrower.phone ?? 'Sin teléfono'}
                     </p>
+                    <BorrowerStatusChip borrower={borrower} />
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <BorrowerStatusChip status={borrower.status} />
+                <div className="flex flex-col min-[321px]:flex-row items-stretch min-[321px]:items-center justify-between sm:justify-end gap-2.5 pt-2 sm:pt-0 border-t border-border/30 sm:border-t-0 w-full sm:w-auto">
+
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="w-full min-[321px]:w-auto cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary active:translate-y-0 active:scale-[0.98]"
                     onClick={() => setEditBorrowerOpen(true)}
                   >
-                    <Pencil />
+                    <Pencil className="size-3.5" />
                     Editar
                   </Button>
                 </div>
               </div>
             </Card>
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Card className="p-5 sm:p-6">
-                <p className="flex items-center gap-2 text-xs tracking-wide text-muted-foreground uppercase">
-                  <Wallet className="size-4" />
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+              <Card className="p-4 sm:p-5 transition-colors hover:border-primary/30">
+                <p className="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  <Wallet className="size-3.5 text-primary" />
                   Capital vigente
                 </p>
-                <p className="font-heading mt-2 text-3xl font-semibold tabular-nums">
+                <p className="font-heading mt-2 text-xl sm:text-2xl lg:text-3xl font-semibold tabular-nums text-foreground">
                   {formatAmount(borrower.activeCapital)}
                 </p>
               </Card>
-              <Card className="p-5 sm:p-6">
-                <p className="text-xs tracking-wide text-muted-foreground uppercase">
+              <Card className="p-4 sm:p-5 transition-colors hover:border-primary/30">
+                <p className="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  <Wallet className="size-3.5 text-primary" />
                   Préstamos activos
                 </p>
-                <p className="font-heading mt-2 text-3xl font-semibold tabular-nums">
+                <p className="font-heading mt-2 text-xl sm:text-2xl lg:text-3xl font-semibold tabular-nums text-foreground">
                   {borrower.activeLoans}
                 </p>
               </Card>
-              <Card className="p-5 sm:p-6">
-                <p className="flex items-center gap-2 text-xs tracking-wide text-muted-foreground uppercase">
-                  <Percent className="size-4" />
+              <Card className="p-4 sm:p-5 transition-colors hover:border-primary/30">
+                <p className="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  <Percent className="size-3.5 text-warning" />
                   Interés adeudado
                 </p>
-                <p className="font-heading mt-2 text-3xl font-semibold tabular-nums">
+                <p className="font-heading mt-2 text-xl sm:text-2xl lg:text-3xl font-semibold tabular-nums text-foreground">
                   {formatAmount(borrower.interestOwed)}
                 </p>
               </Card>
-              <Card className="p-5 sm:p-6">
-                <p className="flex items-center gap-2 text-xs tracking-wide text-muted-foreground uppercase">
-                  <Check className="size-4" />
+              <Card className="p-4 sm:p-5 transition-colors hover:border-primary/30">
+                <p className="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  <Check className="size-3.5 text-success" />
                   Intereses pagados
                 </p>
-                <p className="font-heading mt-2 text-3xl font-semibold tabular-nums">
+                <p className="font-heading mt-2 text-xl sm:text-2xl lg:text-3xl font-semibold tabular-nums text-foreground">
                   {formatAmount(borrower.interestPaid)}
                 </p>
               </Card>
@@ -244,110 +247,94 @@ export function BorrowerProfilePage() {
               ) : (
                 <ul className="divide-y divide-border">
                   {borrower.loans.map((loan) => (
-                    <li key={loan.id} className="px-5 py-4 sm:px-6">
-                      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <p className="font-medium tabular-nums">
-                            {formatDateOnly(loan.loanDate)}
-                          </p>
-                          <p className="mt-0.5 text-sm text-muted-foreground">
+                    <li key={loan.id} className="p-5 sm:p-6 transition-colors hover:bg-muted/10">
+                      {/* Cabecera del préstamo */}
+                      <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-border/40">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-heading text-base font-semibold tabular-nums text-foreground">
+                              Préstamo del {formatDateOnly(loan.loanDate)}
+                            </span>
+                            <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                              {loan.scheme === 'simple' && loan.interestRate
+                                ? `Interés simple ${formatRate(loan.interestRate)} mensual`
+                                : 'Sin interés'}
+                            </span>
+                          </div>
+                          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <CalendarDays className="size-3.5" />
                             {loan.status === 'paid' && loan.paidAt
-                              ? `Pagado el ${formatDateOnly(loan.paidAt)}`
+                              ? `Liquidado el ${formatDateOnly(loan.paidAt)}`
                               : loan.dueDate
                                 ? `Vence el ${formatDateOnly(loan.dueDate)}`
-                                : 'Fecha libre'}
-                          </p>
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            {loan.scheme === 'simple' && loan.interestRate
-                              ? `Interés simple ${formatRate(loan.interestRate)} mensual`
-                              : 'Sin interés'}
+                                : 'Sin fecha de vencimiento'}
                           </p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 sm:justify-end">
-                          <div className="text-left sm:text-right">
-                            <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                              Capital
-                            </p>
-                            <p className="font-heading font-semibold tabular-nums">
-                              {formatAmount(loan.principal)}
-                            </p>
-                          </div>
-                          <div className="text-left sm:text-right">
-                            <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                              Saldo
-                            </p>
-                            <p className="font-heading font-semibold tabular-nums">
-                              {formatAmount(loan.balance)}
-                            </p>
-                          </div>
-                          {loan.scheme === 'simple' && (
-                            <>
-                              <div className="text-left sm:text-right">
-                                <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                                  Interés adeudado
-                                </p>
-                                <p className="font-heading font-semibold tabular-nums">
-                                  {formatAmount(loan.interestOwed)}
-                                </p>
-                              </div>
-                              <div className="text-left sm:text-right">
-                                <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                                  Próxima cuota
-                                </p>
-                                {loan.nextInstallment ? (
-                                  <p className="font-heading font-semibold tabular-nums">
-                                    {formatDateOnly(loan.nextInstallment.dueDate)} ·{' '}
-                                    {formatAmount(loan.nextInstallment.amount)}
-                                  </p>
-                                ) : (
-                                  <p className="font-heading font-semibold text-muted-foreground">
-                                    —
-                                  </p>
-                                )}
-                              </div>
-                            </>
-                          )}
+
+                        <div className="flex items-center gap-2">
                           <LoanStatusChip status={loan.collectionStatus} />
-                          {loan.status === 'active' &&
-                            (Number(loan.balance) > 0 || Number(loan.interestOwed) > 0) && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => openPaymentDialog(loan)}
-                              >
-                                Registrar pago
-                              </Button>
-                            )}
-                          {loan.payments.length === 0 && (
-                            <>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setEditingLoan(loan)}
-                              >
-                                <Pencil />
-                                Editar
-                              </Button>
-                              {loan.status === 'active' && (
-                                <Button
-                                  type="button"
-                                  variant="destructive"
-                                  size="sm"
-                                  onClick={() => setDeletingLoan(loan)}
-                                >
-                                  <Trash2 />
-                                  Eliminar
-                                </Button>
-                              )}
-                            </>
-                          )}
                         </div>
                       </div>
 
+                      {/* Contenedores de métricas financieras: Capital, Saldo, Interés y Próxima cuota */}
+                      <div className="mt-3.5 grid grid-cols-1 min-[426px]:grid-cols-2 sm:grid-cols-4 gap-2.5 rounded-lg bg-muted/40 p-3 border border-border/40">
+                        {/* Capital */}
+                        <div className="flex items-center justify-between border-b border-border/30 pb-1.5 min-[426px]:block min-[426px]:border-b-0 min-[426px]:pb-0 min-[426px]:text-left sm:text-right">
+                          <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                            Capital
+                          </p>
+                          <p className="font-heading text-sm sm:text-base font-semibold tabular-nums text-foreground mt-0.5">
+                            {formatAmount(loan.principal)}
+                          </p>
+                        </div>
+
+                        {/* Saldo */}
+                        <div className="flex items-center justify-between border-b border-border/30 pb-1.5 min-[426px]:block min-[426px]:border-b-0 min-[426px]:pb-0 min-[426px]:text-left sm:text-right">
+                          <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                            Saldo
+                          </p>
+                          <p className="font-heading text-sm sm:text-base font-semibold tabular-nums text-foreground mt-0.5">
+                            {formatAmount(loan.balance)}
+                          </p>
+                        </div>
+
+                        {/* Interés adeudado */}
+                        {loan.scheme === 'simple' ? (
+                          <div className="flex items-center justify-between border-b border-border/30 pb-1.5 min-[426px]:block min-[426px]:border-b-0 min-[426px]:pb-0 min-[426px]:text-left sm:text-right">
+                            <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                              Interés adeudado
+                            </p>
+                            <p className="font-heading text-sm sm:text-base font-semibold tabular-nums text-foreground mt-0.5">
+                              {formatAmount(loan.interestOwed)}
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="hidden sm:block" />
+                        )}
+
+                        {/* Próxima cuota */}
+                        {loan.scheme === 'simple' ? (
+                          <div className="flex items-center justify-between min-[426px]:block min-[426px]:text-left sm:text-right">
+                            <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                              Próxima cuota
+                            </p>
+                            {loan.nextInstallment ? (
+                              <p className="font-heading text-xs sm:text-sm font-semibold tabular-nums text-foreground mt-0.5">
+                                {formatDateOnly(loan.nextInstallment.dueDate)} ·{' '}
+                                {formatAmount(loan.nextInstallment.amount)}
+                              </p>
+                            ) : (
+                              <p className="font-heading text-sm font-semibold text-muted-foreground mt-0.5">
+                                —
+                              </p>
+                            )}
+                          </div>
+                        ) : null}
+                      </div>
+
+                      {/* Alertas contextuales */}
                       {loan.overdueAmounts ? (
-                        <div className="mt-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm">
+                        <div className="mt-3.5 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs sm:text-sm text-destructive">
                           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
                           <p>
                             En mora: capital{' '}
@@ -359,14 +346,14 @@ export function BorrowerProfilePage() {
                               {formatAmount(loan.overdueAmounts.interest)}
                             </span>{' '}
                             ={' '}
-                            <span className="font-semibold tabular-nums">
+                            <span className="font-bold tabular-nums">
                               {formatAmount(loan.overdueAmounts.total)}
                             </span>
                           </p>
                         </div>
                       ) : (
                         loan.collectionDue && (
-                          <div className="mt-4 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2.5 text-sm">
+                          <div className="mt-3.5 flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-xs sm:text-sm text-warning-foreground dark:text-warning">
                             <CalendarDays className="mt-0.5 size-4 shrink-0 text-warning" />
                             <p>
                               Cobro del {formatDateOnly(loan.collectionDue.date)}: capital{' '}
@@ -378,7 +365,7 @@ export function BorrowerProfilePage() {
                                 {formatAmount(loan.collectionDue.interest)}
                               </span>{' '}
                               ={' '}
-                              <span className="font-semibold tabular-nums">
+                              <span className="font-bold tabular-nums">
                                 {formatAmount(loan.collectionDue.total)}
                               </span>
                             </p>
@@ -386,29 +373,79 @@ export function BorrowerProfilePage() {
                         )
                       )}
 
+                      {/* Barra de acciones para el préstamo */}
+                      <div className="mt-3.5 flex flex-col min-[321px]:flex-row flex-wrap items-stretch min-[321px]:items-center justify-end gap-2 pt-2 border-t border-border/30 w-full">
+                        {loan.status === 'active' &&
+                          (Number(loan.balance) > 0 || Number(loan.interestOwed) > 0) && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="w-full min-[321px]:w-auto cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] shadow-sm"
+                              onClick={() => openPaymentDialog(loan)}
+                            >
+                              Registrar pago
+                            </Button>
+                          )}
+                        {loan.payments.length === 0 && (
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="w-full min-[321px]:w-auto cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary active:translate-y-0 active:scale-[0.98]"
+                              onClick={() => setEditingLoan(loan)}
+                            >
+                              <Pencil className="size-3.5" />
+                              Editar
+                            </Button>
+                            {loan.status === 'active' && (
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                size="sm"
+                                className="w-full min-[321px]:w-auto cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
+                                onClick={() => setDeletingLoan(loan)}
+                              >
+                                <Trash2 className="size-3.5" />
+                                Eliminar
+                              </Button>
+                            )}
+                          </>
+                        )}
+                      </div>
+
+                      {/* Cuotas de interés */}
                       {loan.scheme === 'simple' && (
-                        <div className="mt-4 border-t border-border pt-3">
-                          <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                            Cuotas de interés
-                          </p>
+                        <div className="mt-3.5 rounded-lg border border-border/40 bg-muted/15 p-3.5">
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                              Cuotas de interés
+                            </p>
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                              {loan.installments.length}{' '}
+                              {loan.installments.length === 1 ? 'cuota' : 'cuotas'}
+                            </span>
+                          </div>
                           {loan.installments.length === 0 ? (
-                            <p className="mt-1 text-sm text-muted-foreground">
+                            <p className="mt-1.5 text-xs sm:text-sm text-muted-foreground">
                               Aún no hay cuotas generadas.
                             </p>
                           ) : (
-                            <ul className="mt-2 space-y-1.5">
+                            <ul className="mt-2.5 divide-y divide-border/30">
                               {loan.installments.map((installment) => (
                                 <li
                                   key={installment.number}
-                                  className="flex items-center justify-between gap-3 text-sm"
+                                  className="flex items-center justify-between py-1.5 text-xs sm:text-sm"
                                 >
-                                  <span className="tabular-nums text-muted-foreground">
-                                    {formatDateOnly(installment.dueDate)}
+                                  <div className="flex items-center gap-2 tabular-nums text-muted-foreground">
+                                    <span>{formatDateOnly(installment.dueDate)}</span>
                                     {installment.paid && (
-                                      <span className="ml-2 text-success">Pagada</span>
+                                      <span className="rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-medium text-success">
+                                        Pagada
+                                      </span>
                                     )}
-                                  </span>
-                                  <span className="font-medium tabular-nums">
+                                  </div>
+                                  <span className="font-semibold tabular-nums text-foreground">
                                     {formatAmount(installment.amount)}
                                   </span>
                                 </li>
@@ -418,47 +455,56 @@ export function BorrowerProfilePage() {
                         </div>
                       )}
 
-                      <div className="mt-4 border-t border-border pt-3">
-                        <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                          Pagos
-                        </p>
-                        {loan.scheme === 'simple' && (
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            Intereses pagados:{' '}
-                            <span className="font-semibold tabular-nums">
-                              {formatAmount(loan.interestPaid)}
-                            </span>
+                      {/* Historial de abonos */}
+                      <div className="mt-3.5 rounded-lg border border-border/40 bg-muted/15 p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                            Historial de abonos
                           </p>
-                        )}
+                          {loan.scheme === 'simple' && (
+                            <p className="text-xs text-muted-foreground">
+                              Intereses pagados:{' '}
+                              <span className="font-semibold tabular-nums text-foreground">
+                                {formatAmount(loan.interestPaid)}
+                              </span>
+                            </p>
+                          )}
+                        </div>
                         {loan.payments.length === 0 ? (
-                          <p className="mt-1 text-sm text-muted-foreground">
+                          <p className="mt-1.5 text-xs sm:text-sm text-muted-foreground">
                             Sin abonos registrados.
                           </p>
                         ) : (
-                          <ul className="mt-2 space-y-1.5">
+                          <ul className="mt-2.5 divide-y divide-border/30">
                             {loan.payments.map((payment) => (
                               <li
                                 key={payment.id}
-                                className="flex items-center justify-between gap-3 text-sm"
+                                className="flex items-center justify-between py-2 text-xs sm:text-sm"
                               >
-                                <span className="tabular-nums text-muted-foreground">
-                                  {formatDateOnly(payment.paidOn)} ·{' '}
-                                  {payment.type === 'interest' ? 'Interés' : 'Capital'}
-                                </span>
                                 <div className="flex items-center gap-2">
-                                  <span className="font-medium tabular-nums">
+                                  <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                    {payment.type === 'interest' ? 'Interés' : 'Capital'}
+                                  </span>
+                                  <span className="tabular-nums text-muted-foreground">
+                                    {formatDateOnly(payment.paidOn)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2.5">
+                                  <span className="font-semibold tabular-nums text-foreground">
                                     {formatAmount(payment.amount)}
                                   </span>
                                   <Button
                                     type="button"
                                     variant="ghost"
                                     size="xs"
+                                    className="cursor-pointer text-muted-foreground transition-colors hover:text-destructive active:scale-95"
                                     onClick={() =>
                                       setVoidingPayment({ loanId: loan.id, payment })
                                     }
+                                    title="Anular pago"
                                   >
-                                    <Undo2 />
-                                    Anular
+                                    <Undo2 className="size-3" />
+                                    <span className="hidden sm:inline">Anular</span>
                                   </Button>
                                 </div>
                               </li>
@@ -519,8 +565,8 @@ export function BorrowerProfilePage() {
         description={
           voidingPayment
             ? `Se anulará el pago de ${formatAmount(voidingPayment.payment.amount)} del ${formatDateOnly(
-                voidingPayment.payment.paidOn,
-              )}. Se recalcularán saldo, intereses y estado.`
+              voidingPayment.payment.paidOn,
+            )}. Se recalcularán saldo, intereses y estado.`
             : ''
         }
         confirmLabel="Anular pago"
