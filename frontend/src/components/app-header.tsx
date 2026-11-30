@@ -1,4 +1,5 @@
-import { useNavigate } from 'react-router'
+import { UserRound } from 'lucide-react'
+import { Link, useNavigate } from 'react-router'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
 import { NotificationCenter } from '@/features/notifications/notification-center'
@@ -42,6 +43,11 @@ export function AppHeader({ section = 'Panel' }: Props) {
         <div className="flex items-center gap-2 sm:gap-3">
           <ThemeToggle />
           <NotificationCenter />
+          <Button asChild variant="ghost" size="icon-sm" aria-label="Mi cuenta" title="Mi cuenta">
+            <Link to="/perfil">
+              <UserRound />
+            </Link>
+          </Button>
           <span className="hidden max-w-36 truncate text-sm text-muted-foreground md:inline">
             {userName}
           </span>
